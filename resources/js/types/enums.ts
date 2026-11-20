@@ -1,0 +1,40 @@
+export enum AssetStatus {
+    TERDAFTAR_DRAFT = 'TERDAFTAR_DRAFT',
+    SIAP_PAKAI = 'SIAP_PAKAI',
+    DALAM_PERBAIKAN = 'DALAM_PERBAIKAN',
+    TIDAK_LAIK_PAKAI = 'TIDAK_LAIK_PAKAI',
+    DALAM_MUTASI = 'DALAM_MUTASI',
+    DIPINJAM = 'DIPINJAM',
+    DIUSULKAN_HAPUS = 'DIUSULKAN_HAPUS',
+    DIHAPUSKAN = 'DIHAPUSKAN',
+}
+
+export enum AssetCondition {
+    BAIK = 'BAIK',
+    RUSAK_RINGAN = 'RUSAK_RINGAN',
+    RUSAK_BERAT = 'RUSAK_BERAT',
+}
+
+export enum Urgency {
+    RENDAH = 'RENDAH',
+    SEDANG = 'SEDANG',
+    TINGGI = 'TINGGI',
+    KRITIS = 'KRITIS',
+}
+
+export enum TechnicianField {
+    ELEKTROMEDIS = 'ELEKTROMEDIS',
+    SARPRAS = 'SARPRAS',
+    IT = 'IT',
+}
+
+export enum TicketStatus {
+    BARU = 'BARU',
+    DITUGASKAN = 'DITUGASKAN',
+    DIKERJAKAN = 'DIKERJAKAN',
+    MENUNGGU_SUKU_CADANG = 'MENUNGGU_SUKU_CADANG',
+    DI_VENDOR = 'DI_VENDOR',
+    SELESAI = 'SELESAI',
+    DITUTUP = 'DITUTUP',
+    DIBATALKAN = 'DIBATALKAN',
+}
