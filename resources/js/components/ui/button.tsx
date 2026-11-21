@@ -13,10 +13,10 @@ const buttonVariants = cva(
                     'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] active:scale-[0.98] font-semibold rounded-full',
                 secondary:
                     'bg-white border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] rounded-full',
-                dark: 'bg-[var(--color-dark)] text-white hover:bg-neutral-800 rounded-full',
+                dark: 'bg-[var(--color-dark)] text-white hover:opacity-90 rounded-full',
                 ghost: 'hover:bg-[var(--color-surface-muted)] text-[var(--color-text)] rounded-xl',
                 icon: 'rounded-full bg-[var(--color-surface-muted)] text-[var(--color-text)] hover:bg-[var(--color-border)] w-9 h-9 p-0',
-                danger: 'bg-[var(--color-danger)] text-white hover:bg-red-700 active:scale-[0.98] font-semibold rounded-full',
+                danger: 'bg-[var(--color-danger)] text-white hover:opacity-90 active:scale-[0.98] font-semibold rounded-full',
                 outline:
                     'border border-[var(--color-border)] bg-transparent hover:bg-[var(--color-surface-muted)] rounded-full text-[var(--color-text)]',
             },
@@ -56,17 +56,28 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         },
         ref,
     ) => {
-        const Comp = asChild ? Slot : 'button';
+        const classes = cn(buttonVariants({ variant, size, className }));
+
+        // Radix Slot requires exactly one child element, so the loading icon
+        // is only rendered for real <button> elements.
+        if (asChild) {
+            return (
+                <Slot className={classes} ref={ref} {...props}>
+                    {children}
+                </Slot>
+            );
+        }
+
         return (
-            <Comp
-                className={cn(buttonVariants({ variant, size, className }))}
+            <button
+                className={classes}
                 ref={ref}
                 disabled={disabled || loading}
                 {...props}
             >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {children}
-            </Comp>
+            </button>
         );
     },
 );

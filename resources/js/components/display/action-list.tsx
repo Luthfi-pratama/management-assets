@@ -36,7 +36,7 @@ export const ActionList: React.FC<ActionListProps> = ({
                     const content = (
                         <div className="group flex cursor-pointer items-center justify-between rounded-lg px-1 py-3 transition-colors hover:bg-white/60">
                             <div className="flex items-center gap-3">
-                                <div className="shadow-xs flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-[var(--color-text)]">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-[var(--color-text)]">
                                     <Icon className="h-5 w-5 text-[var(--color-text-secondary)]" />
                                 </div>
                                 <div>

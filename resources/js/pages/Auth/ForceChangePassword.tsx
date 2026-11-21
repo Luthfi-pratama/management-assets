@@ -22,7 +22,7 @@ export default function ForceChangePassword() {
 
             <div className="w-full max-w-[420px] space-y-6">
                 <div className="space-y-2 text-center">
-                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-warning)] text-lg font-bold text-white shadow-sm">
+                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--color-warning)] text-lg font-bold text-white">
                         <ShieldAlert className="h-6 w-6" />
                     </div>
                     <h1 className="text-xl font-bold tracking-tight text-[var(--color-text)]">
@@ -34,7 +34,7 @@ export default function ForceChangePassword() {
                     </p>
                 </div>
 
-                <Card className="shadow-xs border border-[var(--color-border)] p-6 md:p-8">
+                <Card className="border border-[var(--color-border)] p-6 md:p-8">
                     <form onSubmit={submit} className="space-y-4">
                         <div className="space-y-1.5">
                             <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
@@ -126,7 +126,7 @@ export default function ForceChangePassword() {
                             <Button
                                 type="submit"
                                 variant="primary"
-                                className="shadow-xs h-11 w-full text-base font-semibold"
+                                className="h-11 w-full text-base font-semibold"
                                 loading={processing}
                             >
                                 Simpan & Lanjutkan ke Dashboard

@@ -36,7 +36,7 @@ export const ApprovalStepper: React.FC<ApprovalStepperProps> = ({
                                 className={cn(
                                     'flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-all',
                                     isCompleted &&
-                                        'shadow-xs bg-[var(--color-success)] text-white',
+                                        'bg-[var(--color-success)] text-white',
                                     isActive &&
                                         'border-2 border-[var(--color-primary)] bg-white text-[var(--color-primary)] ring-4 ring-[var(--color-primary-soft)]',
                                     step.status === 'pending' &&

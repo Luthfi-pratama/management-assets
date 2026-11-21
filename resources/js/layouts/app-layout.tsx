@@ -49,7 +49,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                             onClick={() => setSidebarOpen(false)}
                         />
                         {/* Drawer */}
-                        <div className="animate-in slide-in-from-left fixed inset-y-0 left-0 z-50 w-[260px] bg-white shadow-xl duration-200">
+                        <div className="animate-in slide-in-from-left fixed inset-y-0 left-0 z-50 w-[260px] bg-white shadow-pop duration-200">
                             <Sidebar
                                 user={auth.user}
                                 className="h-full w-full border-r-0"

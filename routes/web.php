@@ -17,7 +17,7 @@ Route::get('/', function () {
 // Dashboard
 Route::get('/dashboard', function () {
     return Inertia::render('Dashboard/Index');
-})->middleware(['auth', 'verified'])->name('dashboard');
+})->middleware(['auth'])->name('dashboard');
 
 // Design system: SUPER_ADMIN only, non-production env only
 Route::get('/design-system', function () {

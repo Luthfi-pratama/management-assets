@@ -165,6 +165,64 @@ test('user with must_change_password is forced to change password', function () 
     expect(Hash::check('KataSandiBaru2026!', $user->fresh()->password))->toBeTrue();
 });
 
+test('remember me is ignored so the session timeout always applies', function () {
+    User::factory()->create([
+        'username' => 'user_remember',
+        'password' => Hash::make('Password123!'),
+    ]);
+
+    $response = $this->post('/login', [
+        'login' => 'user_remember',
+        'password' => 'Password123!',
+        'remember' => true,
+    ]);
+
+    $this->assertAuthenticated();
+    $rememberCookies = collect($response->headers->getCookies())
+        ->filter(fn ($cookie) => str_starts_with($cookie->getName(), 'remember_'));
+    expect($rememberCookies)->toBeEmpty();
+});
+
+test('session expires after 30 minutes of inactivity', function () {
+    expect(config('session.lifetime'))->toBe(30)
+        ->and(config('session.expire_on_close'))->toBeTrue();
+});
+
+test('an expired lock starts a fresh series of attempts', function () {
+    $user = User::factory()->create([
+        'username' => 'lock_expired',
+        'password' => Hash::make('Password123!'),
+        'failed_login_attempts' => 5,
+        'locked_until' => now()->subMinute(),
+    ]);
+
+    $this->post('/login', ['login' => 'lock_expired', 'password' => 'KataSandiSalah1']);
+
+    $fresh = $user->fresh();
+    expect($fresh->failed_login_attempts)->toBe(1)
+        ->and($fresh->isLocked())->toBeFalse();
+});
+
+test('inactive status is not revealed when the password is wrong', function () {
+    User::factory()->create([
+        'username' => 'nonaktif_salah',
+        'password' => Hash::make('Password123!'),
+        'is_active' => false,
+    ]);
+
+    $this->post('/login', ['login' => 'nonaktif_salah', 'password' => 'KataSandiSalah1'])
+        ->assertSessionHasErrors(['login' => trans('auth.failed')]);
+});
+
+test('login requests are rate limited per IP', function () {
+    foreach (range(1, 20) as $attempt) {
+        $this->post('/login', ['login' => "tidak_ada_{$attempt}", 'password' => 'x']);
+    }
+
+    $this->post('/login', ['login' => 'tidak_ada_21', 'password' => 'x'])
+        ->assertStatus(429);
+});
+
 test('users can logout and action is logged', function () {
     $user = User::factory()->create([
         'username' => 'user_logout',

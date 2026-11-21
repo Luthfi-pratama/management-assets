@@ -61,7 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     <div className="px-1">
                         <Button
                             variant="primary"
-                            className="shadow-xs h-10 w-full justify-center text-sm"
+                            className="h-10 w-full justify-center text-sm"
                             asChild
                         >
                             <Link href="/assets/create">

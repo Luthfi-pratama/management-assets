@@ -1,8 +1,9 @@
 import { User } from '@/types/models';
 
 /**
- * Check if a user has a specific permission or role.
- * Super Admin always has full access.
+ * Check if a user has a specific permission.
+ * No role bypasses this check (segregation of duties, PRD §2) — this mirrors
+ * the server, which is the real authority.
  */
 export function can(
     user: User | null | undefined,
@@ -10,11 +11,6 @@ export function can(
     matchAll: boolean = false,
 ): boolean {
     if (!user) return false;
-
-    // SUPER_ADMIN has access to everything
-    if (user.roles?.includes('SUPER_ADMIN')) {
-        return true;
-    }
 
     const permissions = Array.isArray(permission) ? permission : [permission];
     const userPermissions = new Set(user.permissions || []);

@@ -1,9 +1,3 @@
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { PageProps } from '@/types';
-import { Head } from '@inertiajs/react';
-import DeleteUserForm from './Partials/DeleteUserForm';
-import UpdatePasswordForm from './Partials/UpdatePasswordForm';
-import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 import { PageHeader } from '@/components/display/page-header';
 import { FormSection } from '@/components/form/form-section';
 import { Button } from '@/components/ui/button';
@@ -14,15 +8,11 @@ import { Lock, Mail, Shield, User as UserIcon } from 'lucide-react';
 import React from 'react';
 import { toast } from 'sonner';
 
-export default function Edit({
-    mustVerifyEmail,
-    status,
-}: PageProps<{ mustVerifyEmail: boolean; status?: string }>) {
 export default function ProfileEdit({ status }: { status?: string }) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
-    // Profile form
+    // Profile update form
     const profileForm = useForm({
         name: user?.name || '',
         email: user?.email || '',
@@ -35,7 +25,7 @@ export default function ProfileEdit({ status }: { status?: string }) {
         });
     };
 
-    // Password form
+    // Password update form
     const passwordForm = useForm({
         current_password: '',
         password: '',
@@ -53,33 +43,14 @@ export default function ProfileEdit({ status }: { status?: string }) {
     };
 
     return (
-        <AuthenticatedLayout
-            header={
-                <h2 className="text-xl font-semibold leading-tight text-gray-800">
-                    Profile
-                </h2>
-            }
-        >
-            <Head title="Profile" />
         <AppLayout>
             <Head title="Profil Akun" />
 
-            <div className="py-12">
-                <div className="mx-auto max-w-7xl space-y-6 sm:px-6 lg:px-8">
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <UpdateProfileInformationForm
-                            mustVerifyEmail={mustVerifyEmail}
-                            status={status}
-                            className="max-w-xl"
-                        />
-                    </div>
             <PageHeader
                 title="Profil Pengguna"
                 description="Kelola informasi akun, email resmi, dan keamanan kata sandi Anda."
             />
 
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <UpdatePasswordForm className="max-w-xl" />
             {status && (
                 <div className="mb-4 rounded-[var(--radius-md)] bg-[var(--color-success-soft)] p-3 text-xs font-medium text-[var(--color-success)]">
                     {status}
@@ -141,10 +112,6 @@ export default function ProfileEdit({ status }: { status?: string }) {
                     </div>
                 </FormSection>
 
-                    <div className="bg-white p-4 shadow sm:rounded-lg sm:p-8">
-                        <DeleteUserForm className="max-w-xl" />
-                    </div>
-                </div>
                 {/* Update Name & Email Form */}
                 <FormSection
                     title="Ubah Nama & Surel"
@@ -323,7 +290,6 @@ export default function ProfileEdit({ status }: { status?: string }) {
                     </form>
                 </FormSection>
             </div>
-        </AuthenticatedLayout>
         </AppLayout>
     );
 }

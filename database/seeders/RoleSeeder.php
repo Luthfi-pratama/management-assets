@@ -10,13 +10,13 @@ use Spatie\Permission\PermissionRegistrar;
 class RoleSeeder extends Seeder
 {
     /**
-     * Role and permission mapping according to PRD §2.1 and ARCHITECTURE §7.
+     * All permissions known to the system (ARCHITECTURE §7).
      *
-     * @return array<string, list<string>>
+     * @return list<string>
      */
-    public static function rolePermissions(): array
+    public static function allPermissions(): array
     {
-        $allPermissions = [
+        return [
             'master.view',
             'master.manage',
             'user.manage',
@@ -68,9 +68,43 @@ class RoleSeeder extends Seeder
             'audit.export',
             'dashboard.executive',
         ];
+    }
 
+    /**
+     * Role and permission mapping according to PRD §2 & §2.1 and ARCHITECTURE §7.
+     *
+     * SUPER_ADMIN intentionally has no transaction permissions (segregation of duties):
+     * it manages master data, users, configuration and the audit log, and can only read the rest.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function rolePermissions(): array
+    {
         return [
-            'SUPER_ADMIN' => $allPermissions,
+            'SUPER_ADMIN' => [
+                'master.view',
+                'master.manage',
+                'user.manage',
+                'settings.manage',
+                'asset.view',
+                'asset.view_all',
+                'receipt.view',
+                'ticket.view',
+                'maintenance.view',
+                'loan.view',
+                'mutation.view',
+                'disposal.view',
+                'opname.view',
+                'contract.view',
+                'report.asset',
+                'report.unit',
+                'report.service',
+                'report.executive',
+                'report.export',
+                'audit.view',
+                'audit.export',
+                'dashboard.executive',
+            ],
 
             'ADMIN_ASET' => [
                 'master.view',
@@ -95,6 +129,7 @@ class RoleSeeder extends Seeder
                 'disposal.propose',
                 'opname.view',
                 'opname.manage',
+                'opname.check',
                 'contract.view',
                 'contract.manage',
                 'report.asset',
@@ -127,15 +162,8 @@ class RoleSeeder extends Seeder
             'STAF_UNIT' => [
                 'master.view',
                 'asset.view',
-                'receipt.view',
                 'ticket.view',
                 'ticket.create',
-                'maintenance.view',
-                'loan.view',
-                'mutation.view',
-                'disposal.view',
-                'opname.view',
-                'contract.view',
             ],
 
             'TEKNISI_PEMELIHARAAN' => [
@@ -196,6 +224,7 @@ class RoleSeeder extends Seeder
                 'disposal.view',
                 'disposal.approve',
                 'opname.view',
+                'opname.sign',
                 'contract.view',
                 'report.asset',
                 'report.unit',
@@ -239,15 +268,8 @@ class RoleSeeder extends Seeder
 
         $rolePermissions = self::rolePermissions();
 
-        // 1. Create all unique permissions
-        $uniquePermissions = [];
-        foreach ($rolePermissions as $permissions) {
-            foreach ($permissions as $permission) {
-                $uniquePermissions[$permission] = true;
-            }
-        }
-
-        foreach (array_keys($uniquePermissions) as $permissionName) {
+        // 1. Create every permission, including ones not yet assigned to a role
+        foreach (self::allPermissions() as $permissionName) {
             Permission::firstOrCreate([
                 'name' => $permissionName,
                 'guard_name' => 'web',

@@ -7,7 +7,7 @@
 | Lapisan | Teknologi |
 | :--- | :--- |
 | Bahasa / Runtime | PHP 8.4, Node.js 24 |
-| Framework | **Laravel 12** dengan **React Starter Kit** (Inertia + React + TypeScript + Tailwind + shadcn/ui) |
+| Framework | **Laravel 13** + **Breeze (React + TypeScript)** dengan Inertia, Tailwind CSS v3 (`tailwind.config.js` memetakan token `design.md`), komponen gaya shadcn/ui (Radix) — *disesuaikan dengan hasil Sprint 00* |
 | Database | **MySQL 8** (Laragon di lingkungan dev). Tes otomatis memakai **SQLite in-memory** |
 | RBAC | `spatie/laravel-permission` |
 | Audit log | `spatie/laravel-activitylog` |

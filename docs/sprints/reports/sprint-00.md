@@ -249,4 +249,28 @@ Tidak ada (Sprint 00 adalah sprint inisiasi).
 
 ## 13. Perbaikan (diisi saat sprint perbaikan)
 
-*(Belum ada temuan review)*
+Dikerjakan oleh Claude pada 2026-11-21 (Antigravity tidak tersedia). Catatan: stack sebenarnya **Laravel 13 + Breeze (React/TS) + Tailwind v3**, bukan Laravel 12 React Starter Kit seperti tertulis di §1. Tabel pemetaan role di §6 **sudah tidak berlaku** — matriks resmi kini ada di `tests/Feature/Rbac/RolePermissionTest.php`.
+
+| ID temuan review | Perbaikan | Status |
+| :--- | :--- | :--- |
+| 00-01 | `Profile/Edit.tsx` sudah dirapikan di luar sesi (10:44) dan diterima; `app.tsx` kini memakai `resolvePageComponent` (lazy), sehingga satu halaman rusak tidak lagi mematikan seluruh aplikasi. Ditemukan & diperbaiki juga crash `Button asChild` (Radix Slot menerima 2 anak) yang membuat dashboard putih. | Selesai |
+| 00-02 | `Gate::before` dihapus. `SUPER_ADMIN` kini hanya master data, user, konfigurasi, audit log, laporan, dan `*.view` (22 permission). `lib/permissions.ts` tidak lagi mem-*bypass* SUPER_ADMIN; menu "Persetujuan" memakai permission `mutation.approve`/`disposal.approve`. Tes baru: SUPER_ADMIN ditolak untuk 8 aksi transaksi. | Selesai |
+| 00-03 | Checkbox "Ingat saya" dihapus; `Auth::login($user)` tanpa *remember*. Tes: tidak ada cookie `remember_*` walau `remember=true` dikirim; `session.lifetime=30`. | Selesai |
+| 00-04 | Script `lint` tanpa `--fix` (`--max-warnings 0`), ditambah `lint:fix`. Semua perintah DoD dijalankan ulang setelah perubahan terakhir (lihat di bawah). | Selesai |
+| 00-05 | Dihapus: `Welcome`, `Dashboard` (lama), `AuthenticatedLayout`, `GuestLayout`, 12 komponen Breeze, halaman/route/controller/tes verifikasi email & konfirmasi kata sandi, `ProfileController::destroy`. `ForgotPassword`/`ResetPassword` ditulis ulang memakai `AuthLayout` + komponen `Field` baru. Bayangan non-token & `hover:bg-red-700`/`neutral-800` diganti. | Selesai |
+| 00-06 | Halaman dimuat lazy; bundel utama 687 kB → 367 kB, tiap halaman chunk terpisah. | Selesai |
+| 00-07 | `RolePermissionTest` ditulis ulang dengan matriks eksplisit (tidak memanggil seeder) + tes semua permission arsitektur ada di DB. | Selesai |
+| 00-08 | `ADMIN_ASET` + `opname.check`; `MANAJEMEN` + `opname.sign`; `STAF_UNIT` hanya `master.view`, `asset.view`, `ticket.view`, `ticket.create`. | Selesai |
+| 00-09 | Kunci kedaluwarsa me-reset hitungan; status nonaktif baru diungkap setelah kata sandi benar; pesan log memakai nilai config; *rate limit* 20/menit per IP (`throttle:login`). Masing-masing punya tes. | Selesai |
+| 00-10 | `@tailwindcss/vite` dihapus. Konflik *peer dependency* yang sudah ada diperbaiki: `@vitejs/plugin-react` 4 → 6.3 (mendukung Vite 8), `@types/node` 18 → 24. `architecture.md` & `frontend.md` disesuaikan. | Selesai |
+| 00-11 | Laravel Boost dipasang (`laravel/boost` dev, guideline + skill di `.claude/skills`, `.agents/skills`, `boost.json`). Aturan proyek di `AGENTS.md` dipulihkan di atas blok Boost (sebelumnya tertimpa saat instalasi Laravel). | Selesai |
+
+**Verifikasi setelah perbaikan (output asli):**
+```
+composer test            → {"result":"passed","tests":50,"passed":50,"assertions":133}
+vendor/bin/pint --test   → {"result":"passed"}
+npm run lint             → exit 0 (0 error, 0 warning)
+npm run types            → exit 0
+npm run build            → ✓ built in 2.03s
+php artisan migrate:fresh --seed → RoleSeeder DONE, DemoSeeder DONE
+```

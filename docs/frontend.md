@@ -23,7 +23,9 @@
 
 ## 2. Pemetaan Token ke Tailwind
 
-Definisikan di `resources/css/app.css` (Tailwind v4 `@theme`) — nama kelas yang **wajib** dipakai:
+> **Catatan (setelah Sprint 00):** proyek memakai Tailwind v3 — token didefinisikan sebagai variabel CSS di `:root` (`resources/css/app.css`) dan dipetakan ke nama kelas di `tailwind.config.js` (`theme.extend.colors`, `borderRadius`, `boxShadow`). Nilai token di bawah tetap berlaku.
+
+Nilai token (sumber: `design.md`):
 
 ```css
 @theme {

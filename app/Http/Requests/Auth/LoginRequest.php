@@ -61,6 +61,11 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        // A lock that has expired starts a fresh series of attempts
+        if ($user->locked_until !== null && ! $user->isLocked()) {
+            $user->update(['failed_login_attempts' => 0, 'locked_until' => null]);
+        }
+
         // Check if account is locked
         if ($user->isLocked()) {
             event(new Lockout($this));
@@ -81,22 +86,7 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        // Check if account is active
-        if (! $user->is_active) {
-            activity('auth')
-                ->causedBy($user)
-                ->withProperties([
-                    'ip' => $this->ip(),
-                    'user_agent' => $this->userAgent(),
-                ])
-                ->log('Percobaan login pada akun nonaktif');
-
-            throw ValidationException::withMessages([
-                'login' => trans('auth.inactive'),
-            ]);
-        }
-
-        // Verify password
+        // Verify password (before revealing whether the account is inactive)
         if (! Hash::check($password, $user->password)) {
             $user->increment('failed_login_attempts');
 
@@ -118,7 +108,7 @@ class LoginRequest extends FormRequest
                         'failed_attempts' => $user->failed_login_attempts,
                         'locked_until' => $user->locked_until,
                     ])
-                    ->log('Akun terkunci setelah 5 kali gagal login');
+                    ->log("Akun terkunci setelah {$maxAttempts} kali gagal login");
 
                 throw ValidationException::withMessages([
                     'login' => trans('auth.locked', ['minutes' => $lockoutMinutes]),
@@ -139,6 +129,21 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        // Check if account is active
+        if (! $user->is_active) {
+            activity('auth')
+                ->causedBy($user)
+                ->withProperties([
+                    'ip' => $this->ip(),
+                    'user_agent' => $this->userAgent(),
+                ])
+                ->log('Percobaan login pada akun nonaktif');
+
+            throw ValidationException::withMessages([
+                'login' => trans('auth.inactive'),
+            ]);
+        }
+
         // Success: Reset failed attempts, update last login, and log
         $user->update([
             'failed_login_attempts' => 0,
@@ -146,7 +151,8 @@ class LoginRequest extends FormRequest
             'last_login_at' => now(),
         ]);
 
-        Auth::login($user, $this->boolean('remember'));
+        // No "remember me": the session must expire after the inactivity timeout (FR-01.1).
+        Auth::login($user);
 
         activity('auth')
             ->causedBy($user)

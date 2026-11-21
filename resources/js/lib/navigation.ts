@@ -91,7 +91,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
                 title: 'Persetujuan',
                 href: '/approvals',
                 icon: 'Stamp',
-                roles: ['PEJABAT_PERSETUJUAN', 'MANAJEMEN', 'SUPER_ADMIN'],
+                permission: ['mutation.approve', 'disposal.approve'],
             },
         ],
     },
