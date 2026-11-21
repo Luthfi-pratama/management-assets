@@ -133,6 +133,12 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
                 permission: 'user.manage',
             },
             {
+                title: 'Delegasi Persetujuan',
+                href: '/delegations',
+                icon: 'UserCog',
+                roles: ['PEJABAT_PERSETUJUAN', 'MANAJEMEN'],
+            },
+            {
                 title: 'Garansi & Kontrak',
                 href: '/contracts',
                 icon: 'FileBadge',

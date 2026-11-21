@@ -59,6 +59,8 @@ Route::middleware('auth')->group(function () {
 
         return back();
     })->name('notifications.mark-all-read');
+
+    require __DIR__.'/modules/administration.php';
 });
 
 require __DIR__.'/auth.php';

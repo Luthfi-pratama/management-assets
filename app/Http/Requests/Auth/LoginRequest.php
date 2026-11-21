@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Support\Settings;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -90,8 +91,8 @@ class LoginRequest extends FormRequest
         if (! Hash::check($password, $user->password)) {
             $user->increment('failed_login_attempts');
 
-            $maxAttempts = (int) config('security.max_login_attempts', 5);
-            $lockoutMinutes = (int) config('security.lockout_minutes', 15);
+            $maxAttempts = (int) Settings::get('security.max_login_attempts');
+            $lockoutMinutes = (int) Settings::get('security.lockout_minutes');
 
             if ($user->failed_login_attempts >= $maxAttempts) {
                 $user->update([

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\TechnicianField;
+use App\Models\Concerns\HasAuditLog;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Spatie\Permission\Traits\HasRoles;
@@ -14,7 +17,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, HasRoles, Notifiable;
+    use HasAuditLog, HasFactory, HasRoles, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -83,5 +86,46 @@ class User extends Authenticatable
         }
 
         return (int) max(1, ceil(now()->diffInSeconds($this->locked_until) / 60));
+    }
+
+    protected function auditLogName(): string
+    {
+        return 'user';
+    }
+
+    /**
+     * Never write secrets or login bookkeeping into the audit log.
+     *
+     * @return list<string>
+     */
+    protected function auditExcept(): array
+    {
+        return ['password', 'remember_token', 'failed_login_attempts', 'locked_until', 'last_login_at'];
+    }
+
+    /**
+     * Delegations this user has handed to others.
+     */
+    public function delegationsGiven(): HasMany
+    {
+        return $this->hasMany(Delegation::class, 'delegator_id');
+    }
+
+    /**
+     * Users whose approval authority this user holds on the given date (Plt/Plh).
+     *
+     * @return Collection<int, User>
+     */
+    public function activeDelegatorsFor(?CarbonInterface $date = null): Collection
+    {
+        $date ??= now();
+
+        return User::query()
+            ->whereIn('id', Delegation::query()
+                ->effectiveOn($date)
+                ->where('delegate_id', $this->id)
+                ->select('delegator_id'))
+            ->where('is_active', true)
+            ->get();
     }
 }

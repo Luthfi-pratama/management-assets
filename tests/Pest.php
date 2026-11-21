@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +45,15 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Create an active user holding the given roles (run RoleSeeder first).
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function userWithRole(string|array $roles, array $attributes = []): User
 {
-    // ..
+    $user = User::factory()->create($attributes);
+    $user->assignRole($roles);
+
+    return $user;
 }

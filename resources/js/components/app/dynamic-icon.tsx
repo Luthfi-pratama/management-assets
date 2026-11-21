@@ -17,6 +17,7 @@ import {
     ShieldCheck,
     Stamp,
     Truck,
+    UserCog,
     Users,
     Wrench,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
     ShieldCheck,
     Database,
     Users,
+    UserCog,
     FileBadge,
     Settings,
     Palette,

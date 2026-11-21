@@ -77,7 +77,7 @@ tests/
 ### 3.2 Master Data
 | Tabel | Kolom penting |
 | :--- | :--- |
-| `asset_categories` | code (`MEDIS`/`NON_MEDIS`/`FASILITAS`), name |
+| `asset_categories` | code (`MEDIS`/`NON_MEDIS`/`FASILITAS`), name, inventory_prefix (`MED`/`NMD`/`FAS`, untuk token `{CAT}`) — tetap 3 baris, tidak bisa ditambah |
 | `asset_subcategories` | category_id FK, code, name, default_useful_life_months, pm_interval_months (nullable), requires_calibration (bool), calibration_interval_months (nullable), technician_field, is_active |
 | `bmd_codes` | code (unik), name, default_useful_life_months (nullable), is_active |
 | `brands` | name, is_active |
@@ -189,7 +189,9 @@ transition(Asset $asset, AssetStatus $to, User|null $by, string $reason, ?Model 
 | `MaintenanceScheduler` | Bangkitkan jadwal awal, hitung jatuh tempo berikutnya |
 | `DepreciationCalculator` | Nilai buku garis lurus per tanggal (lihat Sprint 10) |
 | `NotificationDispatcher` | Titik tunggal pengiriman notifikasi |
-| `Settings` | Baca/tulis tabel `settings` dengan cache |
+| `Settings` (`App\Support\Settings`) | Baca/tulis tabel `settings` dengan cache; default di kode, tabel hanya berisi nilai yang diubah; `normalize()` meng-cast nilai form ke tipe setting |
+| `MasterDataRegistry` (`App\Support\MasterData`) | Definisi 12 jenis master data (field, validasi, kolom) untuk satu controller/halaman generik; jenis baru = satu kelas `MasterResource` |
+| `UserAccountService` | Buat/ubah/nonaktifkan akun, reset kata sandi sementara, penjaga Super Admin terakhir |
 
 ## 6. Konfigurasi (`settings`) & Nilai Default
 
@@ -208,7 +210,9 @@ transition(Asset $asset, AssetStatus $to, User|null $by, string $reason, ?Model 
 | `work_hours` | `{start:'07:30', end:'16:00', days:[1,2,3,4,5]}` |
 | `security.max_login_attempts` | `5` |
 | `security.lockout_minutes` | `15` |
-| `security.session_timeout_minutes` | `30` |
+
+> Batas waktu sesi **tidak** ada di tabel ini: diatur `SESSION_LIFETIME` di `.env` (30 menit), karena sesi dimulai sebelum setting dapat dibaca.
+| `organization.name` / `organization.address` | `RSUD` / `''` — kop laporan & label |
 
 ## 7. Role & Permission
 

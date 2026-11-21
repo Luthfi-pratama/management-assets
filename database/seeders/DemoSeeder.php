@@ -88,6 +88,28 @@ class DemoSeeder extends Seeder
                 'technician_field' => TechnicianField::ELEKTROMEDIS,
             ],
             [
+                'username' => 'teknisi_it',
+                'name' => 'Teknisi IT',
+                'email' => 'teknisi_it@rsud.local',
+                'nip' => '199109092015031009',
+                'phone' => '081234567809',
+                'role' => 'TEKNISI_PEMELIHARAAN',
+                'unit' => $ipsrs,
+                'technician_field' => TechnicianField::IT,
+                'is_ticket_coordinator' => true,
+            ],
+            [
+                'username' => 'pj_igd',
+                'name' => 'Penanggung Jawab IGD',
+                'email' => 'pj_igd@rsud.local',
+                'nip' => '198510102010012010',
+                'phone' => '081234567810',
+                'role' => 'PENANGGUNG_JAWAB_UNIT',
+                'unit' => $igd,
+                'is_head' => true,
+                'technician_field' => null,
+            ],
+            [
                 'username' => 'pejabat',
                 'name' => 'Pejabat Penandatangan / PPK',
                 'email' => 'pejabat@rsud.local',
@@ -133,7 +155,7 @@ class DemoSeeder extends Seeder
                     'failed_login_attempts' => 0,
                     'locked_until' => null,
                     'technician_field' => $data['technician_field'] ?? null,
-                    'is_ticket_coordinator' => false,
+                    'is_ticket_coordinator' => $data['is_ticket_coordinator'] ?? false,
                 ]
             );
 

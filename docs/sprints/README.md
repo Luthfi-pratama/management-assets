@@ -38,7 +38,7 @@ Baca AGENTS.md, lalu perbaiki semua temuan berstatus WAJIB PERBAIKI di docs/spri
 | No | Sprint | AGENT.md | UAT terkait | Status | Review |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | 00 | Fondasi, Auth, RBAC, Kerangka UI | [00-fondasi](../agents/00-fondasi/AGENT.md) | UAT-11 | Lulus | [review](reviews/sprint-00-review.md) |
-| 01 | Master Data, Pengguna, Konfigurasi | [01-master-data-user](../agents/01-master-data-user/AGENT.md) | UAT-01 (sebagian) | Belum mulai | — |
+| 01 | Master Data, Pengguna, Konfigurasi | [01-master-data-user](../agents/01-master-data-user/AGENT.md) | UAT-01 (sebagian) | Lulus | [review](reviews/sprint-01-review.md) |
 | 02 | Data Aset, Impor, Label QR, Scan | [02-aset-label-qr](../agents/02-aset-label-qr/AGENT.md) | UAT-01, UAT-02 | Belum mulai | — |
 | 03 | Penerimaan Aset Baru | [03-penerimaan-aset](../agents/03-penerimaan-aset/AGENT.md) | — | Belum mulai | — |
 | 04 | Tiket Kerusakan & Corrective | [04-tiket-kerusakan](../agents/04-tiket-kerusakan/AGENT.md) | UAT-03 | Belum mulai | — |

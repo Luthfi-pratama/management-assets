@@ -3,11 +3,13 @@
 namespace App\Providers;
 
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Activitylog\Actions\LogActivityAction;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,6 +36,27 @@ class AppServiceProvider extends ServiceProvider
         // Rate limit login attempts per IP (in addition to per-account lockout).
         RateLimiter::for('login', function (Request $request) {
             return Limit::perMinute(20)->by($request->ip());
+        });
+
+        $this->addRequestContextToAuditLog();
+    }
+
+    /**
+     * Every audit entry made during a web request records where it came from (PRD FR-10.4).
+     */
+    private function addRequestContextToAuditLog(): void
+    {
+        LogActivityAction::beforeLogging(function (Model $activity): void {
+            if ($this->app->runningInConsole() && ! $this->app->runningUnitTests()) {
+                return;
+            }
+
+            $request = request();
+
+            $activity->properties = collect($activity->properties ?? [])->union([
+                'ip' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
         });
     }
 }
