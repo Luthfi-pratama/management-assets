@@ -16,13 +16,13 @@ export function FilterSelect({
     onChange,
 }: FilterSelectProps) {
     return (
-        <div className="relative">
+        <div className="relative min-w-0 max-w-full sm:max-w-[15rem]">
             <select
                 aria-label={label}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 className={cn(
-                    'h-9 appearance-none rounded-full border border-[var(--color-border)] bg-white pl-4 pr-9 text-sm text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] focus:outline-none focus:ring-[3px] focus:ring-[var(--color-accent-soft)]',
+                    'h-9 w-full max-w-full appearance-none truncate rounded-full border border-[var(--color-border)] bg-white pl-4 pr-9 text-sm text-[var(--color-text)] hover:bg-[var(--color-surface-muted)] focus:outline-none focus:ring-[3px] focus:ring-[var(--color-accent-soft)]',
                 )}
             >
                 {options.map((option) => (

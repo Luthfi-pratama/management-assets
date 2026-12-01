@@ -38,3 +38,18 @@ export enum TicketStatus {
     DITUTUP = 'DITUTUP',
     DIBATALKAN = 'DIBATALKAN',
 }
+
+export enum AttachmentCategory {
+    FOTO = 'FOTO',
+    BAST = 'BAST',
+    MANUAL = 'MANUAL',
+    SERTIFIKAT = 'SERTIFIKAT',
+    BERITA_ACARA = 'BERITA_ACARA',
+    LAINNYA = 'LAINNYA',
+}
+
+export enum AssetImportStatus {
+    PREVIEW = 'PREVIEW',
+    SELESAI = 'SELESAI',
+    GAGAL = 'GAGAL',
+}

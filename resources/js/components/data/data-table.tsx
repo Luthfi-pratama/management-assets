@@ -44,25 +44,33 @@ export function DataTable<T extends { id?: number | string }>({
 
     return (
         <div className={cn('space-y-4', className)}>
-            {/* Toolbar */}
-            <div className="flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-                <div className="flex flex-1 items-center gap-2">
-                    {onSearchChange && (
-                        <div className="relative max-w-xs flex-1">
-                            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
-                            <input
-                                type="text"
-                                placeholder={searchPlaceholder}
-                                value={searchValue || ''}
-                                onChange={(e) => onSearchChange(e.target.value)}
-                                className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white pl-9 pr-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-soft)]"
-                            />
-                        </div>
-                    )}
-                    {filters}
-                </div>
+            {/* Toolbar: search keeps a fixed, usable width; filters wrap on their own row */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+                {onSearchChange && (
+                    <div className="relative w-full lg:w-80 lg:shrink-0">
+                        <Search
+                            aria-hidden="true"
+                            className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]"
+                        />
+                        <input
+                            type="search"
+                            aria-label={searchPlaceholder}
+                            placeholder={searchPlaceholder}
+                            value={searchValue || ''}
+                            onChange={(e) => onSearchChange(e.target.value)}
+                            className="h-9 w-full rounded-[var(--radius-md)] border border-[var(--color-border)] bg-white pl-9 pr-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent-soft)]"
+                        />
+                    </div>
+                )}
+                {filters && (
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        {filters}
+                    </div>
+                )}
                 {actions && (
-                    <div className="flex items-center gap-2">{actions}</div>
+                    <div className="flex shrink-0 items-center gap-2">
+                        {actions}
+                    </div>
                 )}
             </div>
 
