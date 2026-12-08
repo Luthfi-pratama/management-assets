@@ -121,6 +121,18 @@ class Asset extends Model
     }
 
     /**
+     * Medical assets (category MEDIS or calibration-required) must pass technician function
+     * testing before becoming SIAP_PAKAI (PRD FR-03.2).
+     */
+    public function requiresFunctionTest(): bool
+    {
+        $this->loadMissing('subcategory.category');
+
+        return $this->subcategory?->category?->code === 'MEDIS'
+            || (bool) $this->requires_calibration;
+    }
+
+    /**
      * Active compliance flags displayed alongside operational status (PRD §3.1).
      *
      * @return list<string>
@@ -210,5 +222,15 @@ class Asset extends Model
     public function labelPrints(): HasMany
     {
         return $this->hasMany(LabelPrint::class)->orderByDesc('id');
+    }
+
+    public function receiptItems(): HasMany
+    {
+        return $this->hasMany(AssetReceiptItem::class, 'asset_id')->orderByDesc('id');
+    }
+
+    public function maintenanceSchedules(): HasMany
+    {
+        return $this->hasMany(MaintenanceSchedule::class, 'asset_id')->orderBy('type');
     }
 }

@@ -51,7 +51,9 @@ class AssetPolicy
 
     public function validate(User $user, Asset $asset): bool
     {
-        return $this->update($user, $asset) && $asset->status === AssetStatus::TERDAFTAR_DRAFT;
+        return $this->update($user, $asset)
+            && $asset->status === AssetStatus::TERDAFTAR_DRAFT
+            && ! $asset->requiresFunctionTest();
     }
 
     public function cancel(User $user, Asset $asset): bool

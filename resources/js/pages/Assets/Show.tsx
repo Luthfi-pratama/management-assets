@@ -102,6 +102,7 @@ interface AssetDetail {
     condition: string;
     compliance_flags: string[];
     is_extracomptable: boolean;
+    requires_function_test: boolean;
     is_cancelled: boolean;
     cancelled_at: string | null;
     cancelled_reason: string | null;
@@ -114,6 +115,15 @@ interface AssetDetail {
     status_histories: StatusHistoryItem[];
     location_histories: LocationHistoryItem[];
     attachments: AttachmentItem[];
+    receipts: Array<{
+        id: number;
+        number: string;
+        bast_number: string;
+        received_on: string | null;
+        status: string;
+        function_test_result: string | null;
+        confirmed_at: string | null;
+    }>;
 }
 
 interface ShowProps {
@@ -367,6 +377,17 @@ export default function AssetsShow({
                 </Card>
             )}
 
+            {!asset.is_cancelled &&
+                asset.status === 'TERDAFTAR_DRAFT' &&
+                asset.requires_function_test && (
+                    <Card className="mb-6 border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-4 text-sm text-[var(--color-warning)]">
+                        Aset medis/wajib kalibrasi ini tidak dapat divalidasi
+                        langsung menjadi Siap Pakai. Aset harus melalui dokumen
+                        Penerimaan Aset, Uji Fungsi oleh Teknisi, dan Konfirmasi
+                        Unit.
+                    </Card>
+                )}
+
             <div className="grid gap-6 lg:grid-cols-12">
                 {/* Left column: Profile & QR */}
                 <div className="space-y-4 lg:col-span-5">
@@ -599,6 +620,37 @@ export default function AssetsShow({
                             </div>
                         </div>
                     </Card>
+
+                    {asset.receipts.length > 0 && (
+                        <Card className="p-6">
+                            <h2 className="mb-3 text-base font-semibold text-[var(--color-text)]">
+                                Dokumen Penerimaan (BAST)
+                            </h2>
+                            <div className="space-y-2">
+                                {asset.receipts.map((r) => (
+                                    <Link
+                                        key={r.id}
+                                        href={route('receipts.show', r.id)}
+                                        className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 transition-colors hover:bg-[var(--color-surface-muted)]"
+                                    >
+                                        <div>
+                                            <div className="font-mono text-sm font-semibold text-[var(--color-accent)]">
+                                                {r.number}
+                                            </div>
+                                            <div className="text-xs text-[var(--color-text-muted)]">
+                                                BAST: {r.bast_number} •{' '}
+                                                {formatDate(r.received_on)}
+                                            </div>
+                                        </div>
+                                        <StatusBadge
+                                            type="receipt"
+                                            value={r.status}
+                                        />
+                                    </Link>
+                                ))}
+                            </div>
+                        </Card>
+                    )}
                 </div>
 
                 {/* Right column: History & Module Tabs */}

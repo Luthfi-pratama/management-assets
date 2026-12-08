@@ -3,12 +3,19 @@
 namespace App\Services;
 
 use App\Enums\AssetCondition;
+use App\Enums\AssetStatus;
 use App\Enums\AttachmentCategory;
 use App\Models\Asset;
 use App\Models\AssetLocationHistory;
 use App\Models\AssetSubcategory;
 use App\Models\Attachment;
+use App\Models\BmdCode;
+use App\Models\Brand;
+use App\Models\FundingSource;
+use App\Models\Room;
+use App\Models\Unit;
 use App\Models\User;
+use App\Models\Vendor;
 use App\Support\Settings;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -216,5 +223,101 @@ class AssetService
             'size' => $file->getSize(),
             'uploaded_by' => $actor->id,
         ]);
+    }
+
+    /**
+     * Shared active master-data dropdown options for asset creation/editing and receipt inline items.
+     *
+     * @return array<string, mixed>
+     */
+    public function masterFormOptions(?int $excludeAssetId = null): array
+    {
+        return [
+            'subcategories' => AssetSubcategory::query()
+                ->with('category')
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (AssetSubcategory $sub): array => [
+                    'value' => (string) $sub->id,
+                    'label' => "{$sub->name} ({$sub->category->name})",
+                    'category_name' => $sub->category->name,
+                    'category_code' => $sub->category->code,
+                    'default_useful_life_months' => $sub->default_useful_life_months,
+                    'requires_calibration' => $sub->requires_calibration,
+                ])
+                ->all(),
+            'bmdCodes' => BmdCode::query()
+                ->where('is_active', true)
+                ->orderBy('code')
+                ->get()
+                ->map(fn (BmdCode $b): array => [
+                    'value' => (string) $b->id,
+                    'label' => "{$b->code} — {$b->name}",
+                ])
+                ->all(),
+            'brands' => Brand::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Brand $b): array => [
+                    'value' => (string) $b->id,
+                    'label' => $b->name,
+                ])
+                ->all(),
+            'rooms' => Room::query()
+                ->with(['unit', 'floor.building'])
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Room $r): array => [
+                    'value' => (string) $r->id,
+                    'label' => "{$r->name} ({$r->unit->code})",
+                    'unit_id' => (string) $r->unit_id,
+                    'unit_name' => $r->unit->name,
+                ])
+                ->all(),
+            'units' => Unit::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Unit $u): array => [
+                    'value' => (string) $u->id,
+                    'label' => $u->name,
+                ])
+                ->all(),
+            'fundingSources' => FundingSource::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (FundingSource $f): array => [
+                    'value' => (string) $f->id,
+                    'label' => "{$f->code} — {$f->name}",
+                ])
+                ->all(),
+            'vendors' => Vendor::query()
+                ->where('is_active', true)
+                ->orderBy('name')
+                ->get()
+                ->map(fn (Vendor $v): array => [
+                    'value' => (string) $v->id,
+                    'label' => $v->name,
+                ])
+                ->all(),
+            'parentAssets' => Asset::query()
+                ->whereNull('cancelled_at')
+                ->where('status', '!=', AssetStatus::DIHAPUSKAN->value)
+                ->when($excludeAssetId, fn ($q) => $q->whereKeyNot($excludeAssetId))
+                ->orderBy('inventory_code')
+                ->limit(200)
+                ->get(['id', 'inventory_code', 'name'])
+                ->map(fn (Asset $a): array => [
+                    'value' => (string) $a->id,
+                    'label' => "{$a->inventory_code} — {$a->name}",
+                ])
+                ->all(),
+            'capitalizationThreshold' => (int) Settings::get('asset.capitalization_threshold'),
+            'codeFormat' => (string) Settings::get('asset.inventory_code_format'),
+        ];
     }
 }

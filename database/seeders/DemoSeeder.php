@@ -3,10 +3,14 @@
 namespace Database\Seeders;
 
 use App\Enums\AssetCondition;
+use App\Enums\AssetReceiptStatus;
 use App\Enums\AssetStatus;
+use App\Enums\FunctionTestResult;
 use App\Enums\TechnicianField;
 use App\Models\Asset;
 use App\Models\AssetLocationHistory;
+use App\Models\AssetReceipt;
+use App\Models\AssetReceiptItem;
 use App\Models\AssetSubcategory;
 use App\Models\BmdCode;
 use App\Models\Brand;
@@ -17,6 +21,8 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Services\AssetStatusService;
 use App\Services\InventoryCodeGenerator;
+use App\Services\MaintenanceScheduler;
+use App\Services\NumberGenerator;
 use App\Support\Settings;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -184,6 +190,9 @@ class DemoSeeder extends Seeder
 
         // 3. Seed ±60 realistic pilot assets across ICU, IGD, and IPSRS (Sprint 02)
         $this->seedPilotAssets();
+
+        // 4. Seed sample BAST receipts & initial maintenance schedules (Sprint 03)
+        $this->seedSampleReceipts();
     }
 
     private function seedPilotAssets(): void
@@ -355,6 +364,7 @@ class DemoSeeder extends Seeder
 
             if ($targetStatus !== AssetStatus::TERDAFTAR_DRAFT) {
                 $statusService->transition($asset, AssetStatus::SIAP_PAKAI, $admin, 'Validasi data aset awal pilot', $asset);
+                app(MaintenanceScheduler::class)->createInitialSchedules($asset, $acqDate);
 
                 if ($targetStatus === AssetStatus::DALAM_PERBAIKAN) {
                     $statusService->transition(
@@ -427,7 +437,93 @@ class DemoSeeder extends Seeder
                     'source_id' => $probe->id,
                 ]);
                 $statusService->transition($probe, AssetStatus::SIAP_PAKAI, $admin, 'Validasi komponen aset', $probe);
+                app(MaintenanceScheduler::class)->createInitialSchedules($probe, $parentUsg->acquisition_date);
             }
+        }
+    }
+
+    private function seedSampleReceipts(): void
+    {
+        if (AssetReceipt::query()->exists()) {
+            return;
+        }
+
+        $admin = User::query()->where('username', 'admin_aset')->first();
+        $teknisi = User::query()->where('username', 'teknisi')->first();
+        $pjIcu = User::query()->where('username', 'pj_unit')->first();
+        $vendor = Vendor::query()->first();
+        $funding = FundingSource::query()->where('code', 'BLUD')->first() ?? FundingSource::query()->first();
+
+        if (! $admin || ! $vendor || ! $funding) {
+            return;
+        }
+
+        $numberGenerator = app(NumberGenerator::class);
+
+        // Receipt 1: Completed BAST with 1 medical + 1 non-medical asset in ICU
+        $monitor = Asset::query()->where('name', 'Patient Monitor ICU Bed 1')->first();
+        $bed = Asset::query()->where('name', 'Tempat Tidur Elektrik ICU 01')->first();
+
+        if ($monitor && $bed) {
+            $receivedDate = now('Asia/Jakarta')->subDays(14);
+            $receipt1 = AssetReceipt::query()->create([
+                'number' => $numberGenerator->generate('PNR', 'asset_receipts', 'number', $receivedDate),
+                'bast_number' => 'BAST/001/RSUD/2026',
+                'received_on' => $receivedDate->toDateString(),
+                'vendor_id' => $vendor->id,
+                'funding_source_id' => $funding->id,
+                'contract_number' => 'SPK/BLUD/2026/001',
+                'notes' => 'Pengadaan peralatan ruang ICU tahap I.',
+                'status' => AssetReceiptStatus::SELESAI,
+                'created_by' => $admin->id,
+            ]);
+
+            AssetReceiptItem::query()->create([
+                'receipt_id' => $receipt1->id,
+                'asset_id' => $monitor->id,
+                'requires_function_test' => true,
+                'function_test_result' => FunctionTestResult::LULUS,
+                'function_test_notes' => 'Seluruh parameter NIBP, ECG, dan SpO2 berfungsi baik.',
+                'tested_by' => $teknisi?->id,
+                'tested_at' => $receivedDate->copy()->addDay(),
+                'confirmed_by' => $pjIcu?->id,
+                'confirmed_at' => $receivedDate->copy()->addDays(2),
+            ]);
+
+            AssetReceiptItem::query()->create([
+                'receipt_id' => $receipt1->id,
+                'asset_id' => $bed->id,
+                'requires_function_test' => false,
+                'confirmed_by' => $pjIcu?->id,
+                'confirmed_at' => $receivedDate->copy()->addDays(2),
+            ]);
+        }
+
+        // Receipt 2: Pending function test BAST for draft Suction Pump in IGD
+        $draftIgd = Asset::query()
+            ->where('name', 'Suction Pump IGD Observasi')
+            ->where('status', AssetStatus::TERDAFTAR_DRAFT->value)
+            ->first();
+
+        if ($draftIgd) {
+            $today = now('Asia/Jakarta');
+            $receipt2 = AssetReceipt::query()->create([
+                'number' => $numberGenerator->generate('PNR', 'asset_receipts', 'number', $today),
+                'bast_number' => 'BAST/002/RSUD/2026',
+                'received_on' => $today->toDateString(),
+                'vendor_id' => $vendor->id,
+                'funding_source_id' => $funding->id,
+                'contract_number' => 'SPK/BLUD/2026/019',
+                'notes' => 'Menunggu uji fungsi teknisi elektromedis sebelum ditempatkan di IGD.',
+                'status' => AssetReceiptStatus::MENUNGGU_UJI_FUNGSI,
+                'created_by' => $admin->id,
+            ]);
+
+            AssetReceiptItem::query()->create([
+                'receipt_id' => $receipt2->id,
+                'asset_id' => $draftIgd->id,
+                'requires_function_test' => true,
+            ]);
         }
     }
 }

@@ -53,3 +53,15 @@ export enum AssetImportStatus {
     SELESAI = 'SELESAI',
     GAGAL = 'GAGAL',
 }
+
+export enum AssetReceiptStatus {
+    DRAF = 'DRAF',
+    MENUNGGU_UJI_FUNGSI = 'MENUNGGU_UJI_FUNGSI',
+    MENUNGGU_KONFIRMASI_UNIT = 'MENUNGGU_KONFIRMASI_UNIT',
+    SELESAI = 'SELESAI',
+}
+
+export enum FunctionTestResult {
+    LULUS = 'LULUS',
+    TIDAK_LULUS = 'TIDAK_LULUS',
+}

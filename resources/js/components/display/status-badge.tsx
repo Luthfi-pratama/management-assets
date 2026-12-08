@@ -34,7 +34,14 @@ const VARIANT_STYLES: Record<
 };
 
 interface StatusBadgeProps {
-    type?: 'asset' | 'condition' | 'urgency' | 'ticket' | 'compliance';
+    type?:
+        | 'asset'
+        | 'condition'
+        | 'urgency'
+        | 'ticket'
+        | 'compliance'
+        | 'receipt'
+        | 'function_test';
     value: string | null | undefined;
     label?: string;
     variant?: StatusVariant;

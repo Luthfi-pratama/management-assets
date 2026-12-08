@@ -123,9 +123,9 @@ test('inventory code generator generates unique sequential codes following setti
         ->and($codeNmd)->toBe("NMD/{$year}/0001");
 });
 
-test('admin aset can validate draft to ready to use and cancel unvalidated draft with reason', function () {
+test('admin aset can validate non-medical draft to ready to use and cancel unvalidated draft with reason', function () {
     $admin = userWithRole('ADMIN_ASET');
-    $draftA = Asset::factory()->create();
+    $draftA = Asset::factory()->create(['requires_calibration' => false]);
     $draftB = Asset::factory()->create();
 
     $this->actingAs($admin)
@@ -148,6 +148,36 @@ test('admin aset can validate draft to ready to use and cancel unvalidated draft
     $this->actingAs($admin)
         ->post(route('assets.validate', $draftB))
         ->assertForbidden();
+});
+
+test('medical or calibration-required draft asset cannot be validated directly without function test', function () {
+    $admin = userWithRole('ADMIN_ASET');
+    $medCategory = AssetCategory::query()->firstOrCreate(
+        ['code' => 'MEDIS'],
+        ['name' => 'Alat Medis', 'inventory_prefix' => 'MED'],
+    );
+    $medSub = AssetSubcategory::factory()->create([
+        'category_id' => $medCategory->id,
+        'requires_calibration' => true,
+        'calibration_interval_months' => 12,
+    ]);
+    $medAsset = Asset::factory()->create([
+        'subcategory_id' => $medSub->id,
+        'requires_calibration' => true,
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('assets.show', $medAsset))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('asset.requires_function_test', true)
+            ->where('can.validate', false));
+
+    $this->actingAs($admin)
+        ->post(route('assets.validate', $medAsset))
+        ->assertForbidden();
+
+    expect($medAsset->fresh()->status)->toBe(AssetStatus::TERDAFTAR_DRAFT);
 });
 
 test('pj unit only sees assets of their own unit across show, qr url, search, photo, and attachments', function () {

@@ -51,8 +51,30 @@ export const COMPLIANCE_MAP: Record<string, StatusMeta> = {
     },
 };
 
+export const RECEIPT_STATUS_MAP: Record<string, StatusMeta> = {
+    DRAF: { label: 'Draf', variant: 'neutral' },
+    MENUNGGU_UJI_FUNGSI: { label: 'Menunggu Uji Fungsi', variant: 'info' },
+    MENUNGGU_KONFIRMASI_UNIT: {
+        label: 'Menunggu Konfirmasi Unit',
+        variant: 'info',
+    },
+    SELESAI: { label: 'Selesai', variant: 'success' },
+};
+
+export const FUNCTION_TEST_RESULT_MAP: Record<string, StatusMeta> = {
+    LULUS: { label: 'Lulus', variant: 'success' },
+    TIDAK_LULUS: { label: 'Tidak Lulus', variant: 'danger' },
+};
+
 export function getStatusMeta(
-    type: 'asset' | 'condition' | 'urgency' | 'ticket' | 'compliance',
+    type:
+        | 'asset'
+        | 'condition'
+        | 'urgency'
+        | 'ticket'
+        | 'compliance'
+        | 'receipt'
+        | 'function_test',
     value: string | null | undefined,
 ): StatusMeta {
     if (!value) {
@@ -75,6 +97,12 @@ export function getStatusMeta(
             break;
         case 'compliance':
             map = COMPLIANCE_MAP;
+            break;
+        case 'receipt':
+            map = RECEIPT_STATUS_MAP;
+            break;
+        case 'function_test':
+            map = FUNCTION_TEST_RESULT_MAP;
             break;
         default:
             map = {};

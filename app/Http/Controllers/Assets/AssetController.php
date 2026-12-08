@@ -14,17 +14,12 @@ use App\Http\Requests\Assets\UpdateAssetRequest;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetSubcategory;
-use App\Models\BmdCode;
-use App\Models\Brand;
-use App\Models\FundingSource;
 use App\Models\ReasonTemplate;
-use App\Models\Room;
 use App\Models\Unit;
 use App\Models\User;
-use App\Models\Vendor;
 use App\Services\AssetService;
 use App\Services\AssetStatusService;
-use App\Support\Settings;
+use App\Services\MaintenanceScheduler;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,6 +36,7 @@ class AssetController extends Controller
     public function __construct(
         private readonly AssetService $assetService,
         private readonly AssetStatusService $statusService,
+        private readonly MaintenanceScheduler $maintenanceScheduler,
     ) {}
 
     public function index(Request $request): Response
@@ -120,6 +116,7 @@ class AssetController extends Controller
                 'condition' => $asset->condition->value,
                 'compliance_flags' => $asset->complianceFlags(),
                 'is_extracomptable' => $asset->is_extracomptable,
+                'requires_function_test' => $asset->requiresFunctionTest(),
                 'is_cancelled' => $asset->isCancelled(),
                 'acquisition_value' => $canViewValue ? (float) $asset->acquisition_value : null,
             ]);
@@ -204,6 +201,7 @@ class AssetController extends Controller
             'locationHistories.unit',
             'attachments.uploader',
             'labelPrints.printer',
+            'receiptItems.receipt:id,number,bast_number,status,received_on',
         ]);
 
         $qrUrl = rtrim((string) config('app.url'), '/').'/a/'.rawurlencode($asset->inventory_code);
@@ -255,6 +253,7 @@ class AssetController extends Controller
                 'condition' => $asset->condition->value,
                 'compliance_flags' => $asset->complianceFlags(),
                 'is_extracomptable' => $asset->is_extracomptable,
+                'requires_function_test' => $asset->requiresFunctionTest(),
                 'is_cancelled' => $asset->isCancelled(),
                 'cancelled_at' => $asset->cancelled_at?->toIso8601String(),
                 'cancelled_reason' => $asset->cancelled_reason,
@@ -293,6 +292,19 @@ class AssetController extends Controller
                     'created_at' => $attachment->created_at?->toIso8601String(),
                     'download_url' => route('attachments.download', $attachment),
                 ])->all(),
+                'receipts' => $asset->receiptItems
+                    ->filter(fn ($item): bool => $item->receipt !== null)
+                    ->map(fn ($item): array => [
+                        'id' => $item->receipt->id,
+                        'number' => $item->receipt->number,
+                        'bast_number' => $item->receipt->bast_number,
+                        'received_on' => $item->receipt->received_on?->format('Y-m-d'),
+                        'status' => $item->receipt->status->value,
+                        'function_test_result' => $item->function_test_result?->value,
+                        'confirmed_at' => $item->confirmed_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all(),
             ],
             'canViewValue' => $canViewValue,
             'can' => [
@@ -378,6 +390,8 @@ class AssetController extends Controller
                 'Validasi data aset oleh Admin Aset',
                 $asset,
             );
+
+            $this->maintenanceScheduler->createInitialSchedules($asset->fresh(), now('Asia/Jakarta'));
         } catch (InvalidAssetTransition $e) {
             return back()->with('error', $e->getMessage());
         }
@@ -496,93 +510,7 @@ class AssetController extends Controller
      */
     private function formOptions(?int $excludeAssetId = null): array
     {
-        return [
-            'subcategories' => AssetSubcategory::query()
-                ->with('category')
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (AssetSubcategory $sub): array => [
-                    'value' => (string) $sub->id,
-                    'label' => "{$sub->name} ({$sub->category->name})",
-                    'category_name' => $sub->category->name,
-                    'category_code' => $sub->category->code,
-                    'default_useful_life_months' => $sub->default_useful_life_months,
-                    'requires_calibration' => $sub->requires_calibration,
-                ])
-                ->all(),
-            'bmdCodes' => BmdCode::query()
-                ->where('is_active', true)
-                ->orderBy('code')
-                ->get()
-                ->map(fn (BmdCode $b): array => [
-                    'value' => (string) $b->id,
-                    'label' => "{$b->code} — {$b->name}",
-                ])
-                ->all(),
-            'brands' => Brand::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Brand $b): array => [
-                    'value' => (string) $b->id,
-                    'label' => $b->name,
-                ])
-                ->all(),
-            'rooms' => Room::query()
-                ->with(['unit', 'floor.building'])
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Room $r): array => [
-                    'value' => (string) $r->id,
-                    'label' => "{$r->name} ({$r->unit->code})",
-                    'unit_id' => (string) $r->unit_id,
-                    'unit_name' => $r->unit->name,
-                ])
-                ->all(),
-            'units' => Unit::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Unit $u): array => [
-                    'value' => (string) $u->id,
-                    'label' => $u->name,
-                ])
-                ->all(),
-            'fundingSources' => FundingSource::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (FundingSource $f): array => [
-                    'value' => (string) $f->id,
-                    'label' => "{$f->code} — {$f->name}",
-                ])
-                ->all(),
-            'vendors' => Vendor::query()
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Vendor $v): array => [
-                    'value' => (string) $v->id,
-                    'label' => $v->name,
-                ])
-                ->all(),
-            'parentAssets' => Asset::query()
-                ->whereNull('cancelled_at')
-                ->where('status', '!=', AssetStatus::DIHAPUSKAN->value)
-                ->when($excludeAssetId, fn ($q) => $q->whereKeyNot($excludeAssetId))
-                ->orderBy('inventory_code')
-                ->limit(200)
-                ->get(['id', 'inventory_code', 'name'])
-                ->map(fn (Asset $a): array => [
-                    'value' => (string) $a->id,
-                    'label' => "{$a->inventory_code} — {$a->name}",
-                ])
-                ->all(),
-            'capitalizationThreshold' => (int) Settings::get('asset.capitalization_threshold'),
-            'codeFormat' => (string) Settings::get('asset.inventory_code_format'),
-        ];
+        return $this->assetService->masterFormOptions($excludeAssetId);
     }
 
     /**
