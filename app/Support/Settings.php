@@ -107,6 +107,13 @@ class Settings
                 'options' => ['MONTHLY' => 'Bulanan', 'SEMESTER' => 'Semesteran', 'YEARLY' => 'Tahunan'],
                 'help' => 'Konfirmasi dengan bagian keuangan.',
             ],
+            'depreciation.start' => [
+                'group' => 'Aset',
+                'label' => 'Mulai penyusutan aset baru',
+                'type' => 'enum',
+                'default' => 'NEXT_MONTH',
+                'options' => ['NEXT_MONTH' => 'Bulan berikutnya', 'SAME_MONTH' => 'Bulan yang sama'],
+            ],
             'work_hours' => [
                 'group' => 'Jam Kerja',
                 'label' => 'Jam kerja',
