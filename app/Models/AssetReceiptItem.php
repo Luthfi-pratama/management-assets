@@ -22,6 +22,9 @@ class AssetReceiptItem extends Model
         'tested_at',
         'confirmed_by',
         'confirmed_at',
+        'returned_by',
+        'returned_at',
+        'return_reason',
     ];
 
     /**
@@ -41,6 +44,7 @@ class AssetReceiptItem extends Model
             'function_test_result' => FunctionTestResult::class,
             'tested_at' => 'datetime',
             'confirmed_at' => 'datetime',
+            'returned_at' => 'datetime',
         ];
     }
 
@@ -54,9 +58,29 @@ class AssetReceiptItem extends Model
         return $this->confirmed_at !== null;
     }
 
+    public function isReturned(): bool
+    {
+        return $this->returned_at !== null;
+    }
+
+    /**
+     * An item is resolved once it is either confirmed by the unit or returned to the vendor.
+     */
+    public function isResolved(): bool
+    {
+        return $this->isConfirmed() || $this->isReturned();
+    }
+
+    public function canBeReturned(): bool
+    {
+        return ! $this->isResolved()
+            && $this->requires_function_test
+            && $this->function_test_result === FunctionTestResult::TIDAK_LULUS;
+    }
+
     public function canBeConfirmed(): bool
     {
-        if ($this->isConfirmed()) {
+        if ($this->isResolved()) {
             return false;
         }
 
@@ -85,6 +109,11 @@ class AssetReceiptItem extends Model
     public function confirmer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    public function returner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'returned_by');
     }
 
     public function attachments(): MorphMany

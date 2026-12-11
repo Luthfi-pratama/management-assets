@@ -111,4 +111,20 @@ Kata sandi seluruh akun: `DEMO_PASSWORD` (`Password123!` di `.env.example`).
 ## 12. Perbaikan (diisi saat sprint perbaikan)
 | ID temuan review | Perbaikan | Status |
 | :--- | :--- | :--- |
-| *(Belum ada temuan review)* | — | — |
+| 03-01 Item lintas unit bocor di detail penerimaan | `AssetReceiptController@show` hanya mengirim item yang asetnya di unit pengguna (tanpa `asset.view_all`); jumlah item di daftar penerimaan juga dihitung dari item yang terlihat. Tes: *pj unit sees only their own unit items and counts in a mixed-unit receipt*. | ✅ |
+| 03-02 Uji fungsi oleh teknisi bidang lain | `AssetReceiptPolicy::functionTest` mensyaratkan `technician_field` teknisi = bidang sub-kategori aset (default Elektromedis, sama dengan penerima notifikasi). Tes: *function test is limited to technicians of the asset subcategory field*. | ✅ |
+| 03-03 BAST dengan item Tidak Lulus menggantung | Aksi baru **Retur ke Vendor** (`POST receipts/{receipt}/items/{item}/return`, izin `receipt.manage`, alasan wajib ≥ 10 karakter). Item dicatat `returned_by/returned_at/return_reason` (migrasi baru), draf asetnya dibatalkan (tidak pernah Siap Pakai, tanpa jadwal), dan dokumen selesai bila semua item sudah dikonfirmasi atau diretur. Bila sisa item lulus, status maju ke Menunggu Konfirmasi Unit dan PJ Unit diberi notifikasi. UI: tombol + drawer Retur, badge "Diretur ke Vendor", stepper "Ada item diretur". Tes: *admin aset returns a failed item to the vendor so the receipt can be completed*. | ✅ |
+| 03-04 Pesan 403 berbahasa Inggris | Pesan error diterjemahkan lewat `__()` di `bootstrap/app.php`; `lang/id.json` berisi terjemahan pesan otorisasi Laravel & spatie/permission. Tes: *forbidden page shows the authorization message in indonesian*. | ✅ |
+
+Dikerjakan oleh Claude (kuota Antigravity habis). Verifikasi DoD setelah perubahan terakhir (2026-12-11):
+
+| Perintah | Output |
+| :--- | :--- |
+| `php artisan test --compact` | `{"tool":"pest","result":"passed","tests":202,"passed":202,"assertions":1006}` |
+| `vendor/bin/pint --test` | `{"tool":"pint","result":"passed"}` |
+| `npm run lint` | exit 0 |
+| `npm run types` | exit 0 |
+| `npm run build` | `✓ built in 3.63s` (exit 0) |
+| `php artisan migrate:fresh --seed` | `Database\Seeders\DemoSeeder ... DONE` |
+
+Uji browser: `teknisi` mencatat Suction Pump IGD "Tidak Lulus" → `admin_aset` meretur item → toast sukses, dokumen `PNR/2026/12/0001` berstatus Selesai, stepper "Ada item diretur".

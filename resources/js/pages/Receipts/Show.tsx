@@ -22,6 +22,7 @@ import {
     FileText,
     Pencil,
     Send,
+    Undo2,
     Upload,
 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
@@ -56,9 +57,13 @@ interface ReceiptItemDetail {
     tested_at: string | null;
     confirmed_by_name: string | null;
     confirmed_at: string | null;
+    returned_by_name: string | null;
+    returned_at: string | null;
+    return_reason: string | null;
     attachments: ReceiptAttachment[];
     can_function_test: boolean;
     can_confirm: boolean;
+    can_return: boolean;
 }
 
 interface ReceiptDetail {
@@ -141,7 +146,11 @@ function buildSteps(receipt: ReceiptDetail): StepItem[] {
         { title: 'Draf', status: 'completed' },
         {
             title: 'Uji Fungsi',
-            description: hasTest ? 'Lulus' : 'Dilewati (non-medis)',
+            description: receipt.items.some((item) => item.returned_at)
+                ? 'Ada item diretur'
+                : hasTest
+                  ? 'Lulus'
+                  : 'Dilewati (non-medis)',
             status: 'completed',
         },
         { title: 'Konfirmasi Unit', status: 'completed' },
@@ -164,7 +173,11 @@ export default function ReceiptsShow({
         null,
     );
 
+    const [returningItem, setReturningItem] =
+        useState<ReceiptItemDetail | null>(null);
+
     const bastForm = useForm<{ file: File | null }>({ file: null });
+    const returnForm = useForm<{ reason: string }>({ reason: '' });
     const testForm = useForm<{
         function_test_result: string;
         function_test_notes: string;
@@ -233,6 +246,27 @@ export default function ReceiptsShow({
                 onFinish: () => {
                     setConfirming(false);
                     setConfirmingItem(null);
+                },
+            },
+        );
+    };
+
+    const openReturnDrawer = (item: ReceiptItemDetail) => {
+        returnForm.clearErrors();
+        returnForm.setData('reason', item.function_test_notes ?? '');
+        setReturningItem(item);
+    };
+
+    const handleReturnSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        if (!returningItem) return;
+
+        returnForm.post(
+            route('receipts.items.return', [receipt.id, returningItem.id]),
+            {
+                onSuccess: () => {
+                    setReturningItem(null);
+                    returnForm.reset();
                 },
             },
         );
@@ -572,6 +606,27 @@ export default function ReceiptsShow({
                                                         )}
                                                     </div>
                                                 </div>
+                                            ) : item.returned_at ? (
+                                                <div className="space-y-0.5 text-xs">
+                                                    <StatusBadge
+                                                        type="asset"
+                                                        value="RETURNED"
+                                                        label="Diretur ke Vendor"
+                                                        variant="danger"
+                                                    />
+                                                    <div className="text-[var(--color-text-muted)]">
+                                                        {item.returned_by_name}{' '}
+                                                        •{' '}
+                                                        {formatDateTime(
+                                                            item.returned_at,
+                                                        )}
+                                                    </div>
+                                                    {item.return_reason && (
+                                                        <div className="text-[var(--color-text-muted)]">
+                                                            {item.return_reason}
+                                                        </div>
+                                                    )}
+                                                </div>
                                             ) : (
                                                 <span className="text-xs text-[var(--color-text-muted)]">
                                                     Belum dikonfirmasi
@@ -612,6 +667,20 @@ export default function ReceiptsShow({
                                                         <span>Konfirmasi</span>
                                                     </Button>
                                                 )}
+                                                {item.can_return && (
+                                                    <Button
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            openReturnDrawer(
+                                                                item,
+                                                            )
+                                                        }
+                                                    >
+                                                        <Undo2 className="h-3.5 w-3.5" />
+                                                        <span>Retur</span>
+                                                    </Button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -647,6 +716,14 @@ export default function ReceiptsShow({
                                 <div className="text-xs text-[var(--color-text-secondary)]">
                                     {item.room_name} ({item.unit_name})
                                 </div>
+                                {item.returned_at && (
+                                    <StatusBadge
+                                        type="asset"
+                                        value="RETURNED"
+                                        label="Diretur ke Vendor"
+                                        variant="danger"
+                                    />
+                                )}
                                 {item.requires_function_test && (
                                     <div className="space-y-1">
                                         {item.function_test_result ? (
@@ -692,6 +769,18 @@ export default function ReceiptsShow({
                                         >
                                             <CheckCircle2 className="h-3.5 w-3.5" />
                                             <span>Konfirmasi Terima</span>
+                                        </Button>
+                                    )}
+                                    {item.can_return && (
+                                        <Button
+                                            variant="secondary"
+                                            size="sm"
+                                            onClick={() =>
+                                                openReturnDrawer(item)
+                                            }
+                                        >
+                                            <Undo2 className="h-3.5 w-3.5" />
+                                            <span>Retur ke Vendor</span>
                                         </Button>
                                     )}
                                 </div>
@@ -820,6 +909,67 @@ export default function ReceiptsShow({
                             </p>
                         )}
                     </div>
+                </form>
+            </Drawer>
+
+            {/* Return to Vendor Drawer */}
+            <Drawer
+                open={returningItem !== null}
+                onOpenChange={(open) => {
+                    if (!open) setReturningItem(null);
+                }}
+                title="Retur ke Vendor"
+                description={
+                    returningItem
+                        ? `${returningItem.inventory_code} — ${returningItem.asset_name}`
+                        : undefined
+                }
+                footer={
+                    <>
+                        <Button
+                            variant="secondary"
+                            onClick={() => setReturningItem(null)}
+                        >
+                            Batal
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="return-item-form"
+                            variant="danger"
+                            loading={returnForm.processing}
+                        >
+                            Retur & Batalkan Draf Aset
+                        </Button>
+                    </>
+                }
+            >
+                <form
+                    id="return-item-form"
+                    onSubmit={handleReturnSubmit}
+                    className="space-y-4"
+                >
+                    <p className="text-sm text-[var(--color-text-secondary)]">
+                        Item yang tidak lulus uji fungsi dikeluarkan dari
+                        penerimaan ini. Draf asetnya dibatalkan dan tidak akan
+                        menjadi Siap Pakai. Jika vendor mengirim unit pengganti,
+                        catat sebagai aset baru pada penerimaan berikutnya.
+                    </p>
+                    <TextareaField
+                        label="Alasan Retur"
+                        name="reason"
+                        value={returnForm.data.reason}
+                        onChange={(e) =>
+                            returnForm.setData('reason', e.target.value)
+                        }
+                        required
+                        placeholder="Mis. layar tidak menyala, diretur untuk penggantian unit (minimal 10 karakter)..."
+                        error={returnForm.errors.reason}
+                    />
+                    {(returnForm.errors as Record<string, string>).item && (
+                        <p className="text-xs text-[var(--color-danger)]">
+                            {(returnForm.errors as Record<string, string>).item}
+                        </p>
+                    )}
                 </form>
             </Drawer>
         </AppLayout>

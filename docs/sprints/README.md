@@ -40,7 +40,7 @@ Baca AGENTS.md, lalu perbaiki semua temuan berstatus WAJIB PERBAIKI di docs/spri
 | 00 | Fondasi, Auth, RBAC, Kerangka UI | [00-fondasi](../agents/00-fondasi/AGENT.md) | UAT-11 | Lulus | [review](reviews/sprint-00-review.md) |
 | 01 | Master Data, Pengguna, Konfigurasi | [01-master-data-user](../agents/01-master-data-user/AGENT.md) | UAT-01 (sebagian) | Lulus | [review](reviews/sprint-01-review.md) |
 | 02 | Data Aset, Impor, Label QR, Scan | [02-aset-label-qr](../agents/02-aset-label-qr/AGENT.md) | UAT-01, UAT-02 | Lulus | [review](reviews/sprint-02-review.md) |
-| 03 | Penerimaan Aset Baru | [03-penerimaan-aset](../agents/03-penerimaan-aset/AGENT.md) | — | Selesai (menunggu review) | — |
+| 03 | Penerimaan Aset Baru | [03-penerimaan-aset](../agents/03-penerimaan-aset/AGENT.md) | — | Lulus | [review](reviews/sprint-03-review.md) |
 | 04 | Tiket Kerusakan & Corrective | [04-tiket-kerusakan](../agents/04-tiket-kerusakan/AGENT.md) | UAT-03 | Belum mulai | — |
 | 05 | PM & Kalibrasi | [05-pm-kalibrasi](../agents/05-pm-kalibrasi/AGENT.md) | UAT-04 | Belum mulai | — |
 | 06 | Persetujuan, Mutasi, Peminjaman | [06-persetujuan-mutasi-peminjaman](../agents/06-persetujuan-mutasi-peminjaman/AGENT.md) | UAT-05, UAT-06 | Belum mulai | — |

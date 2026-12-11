@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\AssetReceiptStatus;
+use App\Enums\TechnicianField;
 use App\Models\AssetReceipt;
 use App\Models\AssetReceiptItem;
 use App\Models\User;
@@ -57,13 +58,25 @@ class AssetReceiptPolicy
             return false;
         }
 
-        return $item->receipt_id === $receipt->id
-            && $item->requires_function_test
-            && ! $item->isConfirmed()
-            && in_array($receipt->status, [
-                AssetReceiptStatus::MENUNGGU_UJI_FUNGSI,
-                AssetReceiptStatus::MENUNGGU_KONFIRMASI_UNIT,
-            ], true);
+        if ($item->receipt_id !== $receipt->id
+            || ! $item->requires_function_test
+            || $item->isResolved()
+            || ! $this->isAwaitingProcessing($receipt)) {
+            return false;
+        }
+
+        $item->loadMissing('asset.subcategory');
+        $requiredField = $item->asset?->subcategory?->technician_field ?? TechnicianField::ELEKTROMEDIS;
+
+        return $user->technician_field === $requiredField;
+    }
+
+    public function returnItem(User $user, AssetReceipt $receipt, AssetReceiptItem $item): bool
+    {
+        return $user->can('receipt.manage')
+            && $item->receipt_id === $receipt->id
+            && $this->isAwaitingProcessing($receipt)
+            && $item->canBeReturned();
     }
 
     public function confirmItem(User $user, AssetReceipt $receipt, AssetReceiptItem $item): bool
@@ -76,10 +89,7 @@ class AssetReceiptPolicy
             return false;
         }
 
-        if (! in_array($receipt->status, [
-            AssetReceiptStatus::MENUNGGU_UJI_FUNGSI,
-            AssetReceiptStatus::MENUNGGU_KONFIRMASI_UNIT,
-        ], true)) {
+        if (! $this->isAwaitingProcessing($receipt)) {
             return false;
         }
 
@@ -87,5 +97,13 @@ class AssetReceiptPolicy
 
         return $item->asset !== null
             && $user->units()->where('units.id', $item->asset->unit_id)->exists();
+    }
+
+    private function isAwaitingProcessing(AssetReceipt $receipt): bool
+    {
+        return in_array($receipt->status, [
+            AssetReceiptStatus::MENUNGGU_UJI_FUNGSI,
+            AssetReceiptStatus::MENUNGGU_KONFIRMASI_UNIT,
+        ], true);
     }
 }

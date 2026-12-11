@@ -8,6 +8,7 @@ use App\Enums\AttachmentCategory;
 use App\Enums\FunctionTestResult;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Receipts\FunctionTestRequest;
+use App\Http\Requests\Receipts\ReturnReceiptItemRequest;
 use App\Http\Requests\Receipts\StoreAssetReceiptRequest;
 use App\Http\Requests\Receipts\StoreReceiptBastRequest;
 use App\Http\Requests\Receipts\UpdateAssetReceiptRequest;
@@ -41,13 +42,26 @@ class AssetReceiptController extends Controller
             'status' => (string) $request->query('status', 'all'),
         ];
 
+        $visibleUnitIds = $this->restrictedUnitIds($user);
+        $scopeItems = function ($q) use ($visibleUnitIds): void {
+            if ($visibleUnitIds !== null) {
+                $q->whereHas('asset', fn ($assetQuery) => $assetQuery->whereIn('unit_id', $visibleUnitIds));
+            }
+        };
+
         $query = AssetReceipt::query()
             ->visibleTo($user)
             ->with(['vendor:id,name', 'fundingSource:id,code,name'])
-            ->withCount('items')
             ->withCount([
-                'items as confirmed_items_count' => fn ($q) => $q->whereNotNull('confirmed_at'),
-                'items as function_test_items_count' => fn ($q) => $q->where('requires_function_test', true),
+                'items' => $scopeItems,
+                'items as confirmed_items_count' => function ($q) use ($scopeItems): void {
+                    $scopeItems($q);
+                    $q->whereNotNull('confirmed_at');
+                },
+                'items as function_test_items_count' => function ($q) use ($scopeItems): void {
+                    $scopeItems($q);
+                    $q->where('requires_function_test', true);
+                },
             ]);
 
         if ($filters['q'] !== '') {
@@ -132,8 +146,16 @@ class AssetReceiptController extends Controller
             'items.asset.unit',
             'items.tester',
             'items.confirmer',
+            'items.returner',
             'items.attachments.uploader',
         ]);
+
+        $visibleUnitIds = $this->restrictedUnitIds($user);
+        $visibleItems = $visibleUnitIds === null
+            ? $receipt->items
+            : $receipt->items
+                ->filter(fn (AssetReceiptItem $item): bool => in_array((int) $item->asset?->unit_id, $visibleUnitIds, true))
+                ->values();
 
         return Inertia::render('Receipts/Show', [
             'receipt' => [
@@ -148,7 +170,7 @@ class AssetReceiptController extends Controller
                 'status' => $receipt->status->value,
                 'created_by_name' => $receipt->creator?->name,
                 'created_at' => $receipt->created_at?->toIso8601String(),
-                'has_function_test_items' => $receipt->items->contains('requires_function_test', true),
+                'has_function_test_items' => $visibleItems->contains('requires_function_test', true),
                 'attachments' => $receipt->attachments->map(fn ($attachment): array => [
                     'id' => $attachment->id,
                     'original_name' => $attachment->original_name,
@@ -158,7 +180,7 @@ class AssetReceiptController extends Controller
                     'created_at' => $attachment->created_at?->toIso8601String(),
                     'download_url' => route('attachments.download', $attachment),
                 ])->all(),
-                'items' => $receipt->items->map(function (AssetReceiptItem $item) use ($user, $receipt, $canViewValue): array {
+                'items' => $visibleItems->map(function (AssetReceiptItem $item) use ($user, $receipt, $canViewValue): array {
                     $asset = $item->asset;
 
                     return [
@@ -181,6 +203,9 @@ class AssetReceiptController extends Controller
                         'tested_at' => $item->tested_at?->toIso8601String(),
                         'confirmed_by_name' => $item->confirmer?->name,
                         'confirmed_at' => $item->confirmed_at?->toIso8601String(),
+                        'returned_by_name' => $item->returner?->name,
+                        'returned_at' => $item->returned_at?->toIso8601String(),
+                        'return_reason' => $item->return_reason,
                         'attachments' => $item->attachments->map(fn ($attachment): array => [
                             'id' => $attachment->id,
                             'original_name' => $attachment->original_name,
@@ -189,6 +214,7 @@ class AssetReceiptController extends Controller
                         ])->all(),
                         'can_function_test' => $user->can('functionTest', [$receipt, $item]),
                         'can_confirm' => $user->can('confirmItem', [$receipt, $item]) && $item->canBeConfirmed(),
+                        'can_return' => $user->can('returnItem', [$receipt, $item]),
                     ];
                 })->all(),
             ],
@@ -297,6 +323,16 @@ class AssetReceiptController extends Controller
         return back()->with('success', "Aset {$item->asset?->inventory_code} dikonfirmasi dan berstatus Siap Pakai.");
     }
 
+    public function returnItem(
+        ReturnReceiptItemRequest $request,
+        AssetReceipt $receipt,
+        AssetReceiptItem $item,
+    ): RedirectResponse {
+        $this->receiptService->returnItem($receipt, $item, $request->user(), $request->validated('reason'));
+
+        return back()->with('success', "Aset {$item->asset?->inventory_code} diretur ke vendor dan draf asetnya dibatalkan.");
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -334,6 +370,20 @@ class AssetReceiptController extends Controller
         return array_merge($master, [
             'draftAssets' => $draftAssets,
         ]);
+    }
+
+    /**
+     * Unit IDs the user is limited to, or null when the user may see every unit (review 03-01).
+     *
+     * @return list<int>|null
+     */
+    private function restrictedUnitIds(User $user): ?array
+    {
+        if ($user->can('asset.view_all')) {
+            return null;
+        }
+
+        return $user->units()->pluck('units.id')->map(fn ($id): int => (int) $id)->all();
     }
 
     private function canViewFinancialValue(User $user): bool

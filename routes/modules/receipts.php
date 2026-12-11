@@ -27,4 +27,8 @@ Route::prefix('receipts')->name('receipts.')->group(function (): void {
     Route::post('/{receipt}/items/{item}/confirm', [AssetReceiptController::class, 'confirmItem'])
         ->middleware('permission:receipt.confirm')
         ->name('items.confirm');
+
+    Route::post('/{receipt}/items/{item}/return', [AssetReceiptController::class, 'returnItem'])
+        ->middleware('permission:receipt.manage')
+        ->name('items.return');
 });

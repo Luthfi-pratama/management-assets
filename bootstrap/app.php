@@ -47,7 +47,7 @@ return Application::configure(basePath: dirname(__DIR__))
             if (in_array($status, [403, 404, 500])) {
                 return Inertia::render("Errors/{$status}", [
                     'status' => $status,
-                    'message' => $e->getMessage() ?: null,
+                    'message' => $e->getMessage() !== '' ? __($e->getMessage()) : null,
                 ])->toResponse($request)->setStatusCode($status);
             }
 

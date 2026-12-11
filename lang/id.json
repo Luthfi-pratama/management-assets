@@ -1,0 +1,7 @@
+{
+    "This action is unauthorized.": "Anda tidak berwenang melakukan tindakan ini.",
+    "User does not have the right permissions.": "Anda tidak memiliki izin untuk mengakses halaman ini.",
+    "User does not have the right roles.": "Anda tidak memiliki peran yang diperlukan untuk mengakses halaman ini.",
+    "Forbidden": "Akses ditolak.",
+    "Not Found": "Halaman tidak ditemukan."
+}

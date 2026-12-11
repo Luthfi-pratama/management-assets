@@ -180,9 +180,9 @@ class AssetReceiptService
             ]);
         }
 
-        if ($item->isConfirmed()) {
+        if ($item->isResolved()) {
             throw ValidationException::withMessages([
-                'function_test_result' => 'Item yang sudah dikonfirmasi unit tidak dapat diubah hasil uji fungsinya.',
+                'function_test_result' => 'Item yang sudah dikonfirmasi unit atau diretur tidak dapat diubah hasil uji fungsinya.',
             ]);
         }
 
@@ -255,9 +255,9 @@ class AssetReceiptService
             abort(404);
         }
 
-        if ($item->isConfirmed()) {
+        if ($item->isResolved()) {
             throw ValidationException::withMessages([
-                'item' => 'Item penerimaan ini sudah dikonfirmasi.',
+                'item' => 'Item penerimaan ini sudah dikonfirmasi atau diretur.',
             ]);
         }
 
@@ -287,19 +287,100 @@ class AssetReceiptService
 
             $this->maintenanceScheduler->createInitialSchedules($item->asset, $now);
 
-            $receipt->refresh()->load('items');
-
-            if ($receipt->items->every(fn (AssetReceiptItem $i): bool => $i->isConfirmed())) {
-                $receipt->update(['status' => AssetReceiptStatus::SELESAI]);
-
-                activity('receipt')
-                    ->performedOn($receipt)
-                    ->causedBy($pjUnit)
-                    ->log("Penerimaan {$receipt->number} selesai seluruhnya");
-            }
+            $this->completeIfResolved($receipt, $pjUnit);
         });
 
         return $receipt->refresh();
+    }
+
+    /**
+     * Return an item that failed its function test to the vendor (review 03-03).
+     * The draft asset is cancelled (never becomes SIAP_PAKAI) so the receipt can still be completed.
+     */
+    public function returnItem(AssetReceipt $receipt, AssetReceiptItem $item, User $actor, string $reason): AssetReceipt
+    {
+        if ($item->receipt_id !== $receipt->id) {
+            abort(404);
+        }
+
+        if (! $item->canBeReturned()) {
+            throw ValidationException::withMessages([
+                'item' => 'Hanya item yang tidak lulus uji fungsi dan belum diselesaikan yang dapat diretur ke vendor.',
+            ]);
+        }
+
+        $trimmed = trim($reason);
+        $item->load('asset');
+        $notifyUnitConfirm = false;
+
+        DB::transaction(function () use ($receipt, $item, $actor, $trimmed, &$notifyUnitConfirm): void {
+            $item->update([
+                'returned_by' => $actor->id,
+                'returned_at' => now(),
+                'return_reason' => $trimmed,
+            ]);
+
+            $this->assetService->cancelDraft(
+                $item->asset,
+                $actor,
+                "Diretur ke vendor ({$receipt->number}): {$trimmed}",
+            );
+
+            activity('receipt')
+                ->performedOn($receipt)
+                ->causedBy($actor)
+                ->withProperties([
+                    'asset_id' => $item->asset_id,
+                    'inventory_code' => $item->asset?->inventory_code,
+                    'reason' => $trimmed,
+                ])
+                ->log("Item {$item->asset?->inventory_code} diretur ke vendor");
+
+            if ($this->completeIfResolved($receipt, $actor)) {
+                return;
+            }
+
+            $receipt->load('items');
+
+            $allTested = $receipt->items
+                ->where('requires_function_test', true)
+                ->every(fn (AssetReceiptItem $i): bool => $i->function_test_result !== null);
+
+            $hasConfirmable = $receipt->items->contains(fn (AssetReceiptItem $i): bool => $i->canBeConfirmed());
+
+            if ($allTested && $hasConfirmable && $receipt->status === AssetReceiptStatus::MENUNGGU_UJI_FUNGSI) {
+                $receipt->update(['status' => AssetReceiptStatus::MENUNGGU_KONFIRMASI_UNIT]);
+                $notifyUnitConfirm = true;
+            }
+        });
+
+        if ($notifyUnitConfirm) {
+            $receipt->load('items.asset.unit');
+            $this->notifyUnitHeadsForConfirmation($receipt);
+        }
+
+        return $receipt->refresh();
+    }
+
+    /**
+     * Mark the receipt SELESAI once every item is confirmed or returned.
+     */
+    private function completeIfResolved(AssetReceipt $receipt, User $actor): bool
+    {
+        $receipt->refresh()->load('items');
+
+        if (! $receipt->items->every(fn (AssetReceiptItem $i): bool => $i->isResolved())) {
+            return false;
+        }
+
+        $receipt->update(['status' => AssetReceiptStatus::SELESAI]);
+
+        activity('receipt')
+            ->performedOn($receipt)
+            ->causedBy($actor)
+            ->log("Penerimaan {$receipt->number} selesai seluruhnya");
+
+        return true;
     }
 
     /**

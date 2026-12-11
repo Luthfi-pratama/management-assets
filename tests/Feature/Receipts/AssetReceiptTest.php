@@ -8,6 +8,7 @@ use App\Enums\TechnicianField;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetReceipt;
+use App\Models\AssetReceiptItem;
 use App\Models\AssetStatusHistory;
 use App\Models\AssetSubcategory;
 use App\Models\BmdCode;
@@ -438,4 +439,162 @@ test('receipt validation errors use capitalized indonesian attribute labels', fu
             'funding_source_id' => 'Sumber dana wajib diisi.',
             'items' => 'Tambahkan minimal satu aset ke dalam dokumen penerimaan.',
         ]);
+});
+
+/**
+ * Builds a submitted receipt with one ICU monitor and one IGD PC (review 03-01 fixture).
+ *
+ * @return array{receipt: AssetReceipt, icuItem: AssetReceiptItem, igdItem: AssetReceiptItem, icuAsset: Asset, igdAsset: Asset}
+ */
+function mixedUnitReceipt(array $ctx, AssetReceiptStatus $status = AssetReceiptStatus::MENUNGGU_UJI_FUNGSI): array
+{
+    $icuAsset = Asset::factory()->create([
+        'name' => 'Monitor ICU',
+        'subcategory_id' => $ctx['medSub']->id,
+        'room_id' => $ctx['roomIcu']->id,
+        'unit_id' => $ctx['icu']->id,
+        'requires_calibration' => true,
+    ]);
+    $igdAsset = Asset::factory()->create([
+        'name' => 'PC Triase IGD',
+        'serial_number' => 'SN-IGD-RAHASIA',
+        'subcategory_id' => $ctx['pcSub']->id,
+        'room_id' => $ctx['roomIgd']->id,
+        'unit_id' => $ctx['igd']->id,
+    ]);
+
+    $receipt = AssetReceipt::factory()->create(['status' => $status, 'created_by' => $ctx['admin']->id]);
+    $icuItem = $receipt->items()->create(['asset_id' => $icuAsset->id, 'requires_function_test' => true]);
+    $igdItem = $receipt->items()->create(['asset_id' => $igdAsset->id, 'requires_function_test' => false]);
+
+    return compact('receipt', 'icuItem', 'igdItem', 'icuAsset', 'igdAsset');
+}
+
+test('pj unit sees only their own unit items and counts in a mixed-unit receipt', function () {
+    $ctx = receiptSetup();
+    $mixed = mixedUnitReceipt($ctx);
+
+    $this->actingAs($ctx['pjIcu'])
+        ->get(route('receipts.show', $mixed['receipt']))
+        ->assertOk()
+        ->assertDontSee('SN-IGD-RAHASIA')
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('receipt.items', 1)
+            ->where('receipt.items.0.asset_id', $mixed['icuAsset']->id));
+
+    $this->actingAs($ctx['pjIcu'])
+        ->get(route('receipts.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('receipts.data.0.items_count', 1)
+            ->where('receipts.data.0.function_test_items_count', 1));
+
+    $this->actingAs($ctx['admin'])
+        ->get(route('receipts.show', $mixed['receipt']))
+        ->assertInertia(fn (Assert $page) => $page->has('receipt.items', 2));
+});
+
+test('function test is limited to technicians of the asset subcategory field', function () {
+    $ctx = receiptSetup();
+    $mixed = mixedUnitReceipt($ctx);
+    $techIt = userWithRole('TEKNISI_PEMELIHARAAN', [
+        'technician_field' => TechnicianField::IT,
+        'is_ticket_coordinator' => true,
+    ]);
+
+    $this->actingAs($techIt)
+        ->post(route('receipts.items.function-test', [$mixed['receipt'], $mixed['icuItem']]), [
+            'function_test_result' => FunctionTestResult::LULUS->value,
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($techIt)
+        ->get(route('receipts.show', $mixed['receipt']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('receipt.items.0.can_function_test', false));
+
+    expect($mixed['icuItem']->fresh()->function_test_result)->toBeNull();
+
+    $this->actingAs($ctx['techMed'])
+        ->post(route('receipts.items.function-test', [$mixed['receipt'], $mixed['icuItem']]), [
+            'function_test_result' => FunctionTestResult::LULUS->value,
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($mixed['icuItem']->fresh()->function_test_result)->toBe(FunctionTestResult::LULUS);
+});
+
+test('admin aset returns a failed item to the vendor so the receipt can be completed', function () {
+    $ctx = receiptSetup();
+    $mixed = mixedUnitReceipt($ctx);
+
+    $this->actingAs($ctx['techMed'])
+        ->post(route('receipts.items.function-test', [$mixed['receipt'], $mixed['icuItem']]), [
+            'function_test_result' => FunctionTestResult::TIDAK_LULUS->value,
+            'function_test_notes' => 'Layar tidak menyala.',
+        ])
+        ->assertSessionHasNoErrors();
+
+    // Only failed items can be returned and only by Admin Aset.
+    $this->actingAs($ctx['admin'])
+        ->post(route('receipts.items.return', [$mixed['receipt'], $mixed['igdItem']]), [
+            'reason' => 'Percobaan retur item yang tidak gagal.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($ctx['pjIcu'])
+        ->post(route('receipts.items.return', [$mixed['receipt'], $mixed['icuItem']]), [
+            'reason' => 'Layar tidak menyala, minta unit pengganti.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($ctx['admin'])
+        ->post(route('receipts.items.return', [$mixed['receipt'], $mixed['icuItem']]), ['reason' => ''])
+        ->assertSessionHasErrors(['reason' => 'Alasan retur wajib diisi.']);
+
+    $this->actingAs($ctx['admin'])
+        ->post(route('receipts.items.return', [$mixed['receipt'], $mixed['icuItem']]), [
+            'reason' => 'Layar tidak menyala, minta unit pengganti.',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $icuItem = $mixed['icuItem']->fresh();
+    expect($icuItem->returned_at)->not->toBeNull()
+        ->and($icuItem->returned_by)->toBe($ctx['admin']->id)
+        ->and($mixed['icuAsset']->fresh()->isCancelled())->toBeTrue()
+        ->and($mixed['icuAsset']->fresh()->status)->toBe(AssetStatus::TERDAFTAR_DRAFT)
+        ->and($mixed['receipt']->fresh()->status)->toBe(AssetReceiptStatus::MENUNGGU_KONFIRMASI_UNIT)
+        ->and($ctx['pjIgd']->fresh()->unreadNotifications()->count())->toBe(1);
+
+    // A returned item cannot be returned or tested again.
+    $this->actingAs($ctx['admin'])
+        ->post(route('receipts.items.return', [$mixed['receipt'], $mixed['icuItem']]), [
+            'reason' => 'Retur kedua kalinya untuk item yang sama.',
+        ])
+        ->assertForbidden();
+
+    $this->actingAs($ctx['pjIgd'])
+        ->post(route('receipts.items.confirm', [$mixed['receipt'], $mixed['igdItem']]))
+        ->assertSessionHasNoErrors();
+
+    expect($mixed['receipt']->fresh()->status)->toBe(AssetReceiptStatus::SELESAI)
+        ->and($mixed['igdAsset']->fresh()->status)->toBe(AssetStatus::SIAP_PAKAI)
+        ->and(MaintenanceSchedule::query()->where('asset_id', $mixed['icuAsset']->id)->exists())->toBeFalse();
+});
+
+test('forbidden page shows the authorization message in indonesian', function () {
+    $ctx = receiptSetup();
+    $assetIgd = Asset::factory()->create([
+        'subcategory_id' => $ctx['pcSub']->id,
+        'room_id' => $ctx['roomIgd']->id,
+        'unit_id' => $ctx['igd']->id,
+    ]);
+    $receipt = AssetReceipt::factory()->create(['created_by' => $ctx['admin']->id]);
+    $receipt->items()->create(['asset_id' => $assetIgd->id]);
+
+    $this->actingAs($ctx['pjIcu'])
+        ->get(route('receipts.show', $receipt))
+        ->assertForbidden()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('Errors/403')
+            ->where('message', 'Anda tidak berwenang melakukan tindakan ini.'));
 });
