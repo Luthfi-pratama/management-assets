@@ -200,4 +200,39 @@ class AssetStatusService
             $activity->log(sprintf('Status aset diubah dari %s menjadi %s', $from->label(), $to->label()));
         });
     }
+
+    /**
+     * Update an asset's physical condition without changing its operational status.
+     */
+    public function updateCondition(
+        Asset $asset,
+        AssetCondition $condition,
+        ?User $by,
+        string $reason,
+        ?Model $source = null,
+    ): void {
+        DB::transaction(function () use ($asset, $condition, $by, $reason, $source): void {
+            $fromCondition = $asset->condition instanceof AssetCondition
+                ? $asset->condition
+                : AssetCondition::from((string) $asset->condition);
+
+            if ($fromCondition === $condition) {
+                return;
+            }
+
+            $asset->forceFill(['condition' => $condition])->save();
+
+            AssetStatusHistory::query()->create([
+                'asset_id' => $asset->id,
+                'from_status' => $asset->status,
+                'to_status' => $asset->status,
+                'from_condition' => $fromCondition,
+                'to_condition' => $condition,
+                'reason' => trim($reason),
+                'changed_by' => $by?->id,
+                'source_type' => $source?->getMorphClass(),
+                'source_id' => $source?->getKey(),
+            ]);
+        });
+    }
 }
