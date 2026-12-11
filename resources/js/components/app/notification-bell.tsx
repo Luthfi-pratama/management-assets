@@ -1,8 +1,8 @@
 import { NotificationItem, User } from '@/types/models';
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Bell, CheckCheck } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 interface NotificationBellProps {
     user: User | null;
@@ -19,7 +19,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ user }) => {
         setUnreadCount(user?.unread_notifications_count || 0);
     }, [user?.unread_notifications_count]);
 
-    const loadNotifications = async () => {
+    const loadNotifications = useCallback(async () => {
         try {
             const res = await fetch('/notifications/unread');
             if (res.ok) {
@@ -30,7 +30,15 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ user }) => {
         } catch {
             // Silently fail
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (!user) return;
+        const timer = setInterval(() => {
+            void loadNotifications();
+        }, 60000);
+        return () => clearInterval(timer);
+    }, [user, loadNotifications]);
 
     const handleMarkAllRead = () => {
         router.post(
@@ -98,19 +106,48 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ user }) => {
                             </div>
                         ) : (
                             notifications.map((item) => (
-                                <div
+                                <Link
                                     key={item.id}
-                                    className="space-y-0.5 rounded-lg p-2 text-xs transition-colors hover:bg-[var(--color-surface-muted)]"
+                                    href={item.data.url || '/notifications'}
+                                    onClick={() => setOpen(false)}
+                                    className="block space-y-0.5 rounded-lg p-2 text-xs transition-colors hover:bg-[var(--color-surface-muted)]"
                                 >
-                                    <div className="font-semibold text-[var(--color-text)]">
-                                        {item.data.title}
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="font-semibold text-[var(--color-text)]">
+                                            {item.data.title}
+                                        </span>
+                                        {(
+                                            item as unknown as {
+                                                created_at_human?: string;
+                                            }
+                                        ).created_at_human && (
+                                            <span className="shrink-0 text-[10px] text-[var(--color-text-muted)]">
+                                                {
+                                                    (
+                                                        item as unknown as {
+                                                            created_at_human?: string;
+                                                        }
+                                                    ).created_at_human
+                                                }
+                                            </span>
+                                        )}
                                     </div>
                                     <div className="text-[var(--color-text-muted)]">
                                         {item.data.body}
                                     </div>
-                                </div>
+                                </Link>
                             ))
                         )}
+                    </div>
+
+                    <div className="mt-2 border-t border-[var(--color-border)] pt-2 text-center">
+                        <Link
+                            href="/notifications"
+                            onClick={() => setOpen(false)}
+                            className="text-xs font-medium text-[var(--color-accent)] hover:underline"
+                        >
+                            Lihat semua notifikasi
+                        </Link>
                     </div>
                 </DropdownMenu.Content>
             </DropdownMenu.Portal>

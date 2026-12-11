@@ -8,7 +8,15 @@ import { Lock, Mail, Shield, User as UserIcon } from 'lucide-react';
 import React from 'react';
 import { toast } from 'sonner';
 
-export default function ProfileEdit({ status }: { status?: string }) {
+export default function ProfileEdit({
+    status,
+    notificationTypes = [],
+    notificationPreferences = {},
+}: {
+    status?: string;
+    notificationTypes?: Array<{ value: string; label: string }>;
+    notificationPreferences?: Record<string, { email?: boolean }>;
+}) {
     const { auth } = usePage<PageProps>().props;
     const user = auth.user;
 
@@ -22,6 +30,26 @@ export default function ProfileEdit({ status }: { status?: string }) {
         e.preventDefault();
         profileForm.patch('/profile', {
             onSuccess: () => toast.success('Profil berhasil diperbarui.'),
+        });
+    };
+
+    const prefForm = useForm<{
+        preferences: Record<string, { email: boolean }>;
+    }>({
+        preferences: Object.fromEntries(
+            notificationTypes.map((t) => [
+                t.value,
+                { email: Boolean(notificationPreferences[t.value]?.email) },
+            ]),
+        ),
+    });
+
+    const updatePreferences = (e: React.FormEvent) => {
+        e.preventDefault();
+        prefForm.patch('/profile/notifications', {
+            preserveScroll: true,
+            onSuccess: () =>
+                toast.success('Preferensi notifikasi berhasil disimpan.'),
         });
     };
 
@@ -289,6 +317,61 @@ export default function ProfileEdit({ status }: { status?: string }) {
                         </div>
                     </form>
                 </FormSection>
+
+                {notificationTypes.length > 0 && (
+                    <FormSection
+                        title="Preferensi Notifikasi Email"
+                        description="Notifikasi dalam aplikasi selalu aktif. Pilih jenis pemberitahuan yang juga ingin dikirim ke email Anda."
+                    >
+                        <form
+                            onSubmit={updatePreferences}
+                            className="space-y-3"
+                        >
+                            <div className="space-y-2">
+                                {notificationTypes.map((t) => (
+                                    <label
+                                        key={t.value}
+                                        className="flex cursor-pointer items-center justify-between rounded-[12px] border border-[var(--color-border)] px-3.5 py-2.5 text-sm hover:bg-[var(--color-surface-muted)]"
+                                    >
+                                        <span className="text-[var(--color-text)]">
+                                            {t.label}
+                                        </span>
+                                        <input
+                                            type="checkbox"
+                                            checked={Boolean(
+                                                prefForm.data.preferences[
+                                                    t.value
+                                                ]?.email,
+                                            )}
+                                            onChange={(e) =>
+                                                prefForm.setData(
+                                                    'preferences',
+                                                    {
+                                                        ...prefForm.data
+                                                            .preferences,
+                                                        [t.value]: {
+                                                            email: e.target
+                                                                .checked,
+                                                        },
+                                                    },
+                                                )
+                                            }
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+                            <div className="flex justify-end pt-2">
+                                <Button
+                                    type="submit"
+                                    variant="secondary"
+                                    loading={prefForm.processing}
+                                >
+                                    Simpan Preferensi
+                                </Button>
+                            </div>
+                        </form>
+                    </FormSection>
+                )}
             </div>
         </AppLayout>
     );

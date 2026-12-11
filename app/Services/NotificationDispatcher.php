@@ -25,7 +25,11 @@ class NotificationDispatcher
             return;
         }
 
-        Notification::send($recipients, new AppNotification($type, $payload));
+        try {
+            Notification::send($recipients, new AppNotification($type, $payload));
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\NotificationType;
 use App\Http\Requests\ProfileUpdateRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,11 @@ class ProfileController extends Controller
     {
         return Inertia::render('Profile/Edit', [
             'status' => session('status'),
+            'notificationTypes' => collect(NotificationType::cases())->map(fn ($t) => [
+                'value' => $t->value,
+                'label' => $t->label(),
+            ])->values(),
+            'notificationPreferences' => $request->user()->notification_preferences ?? [],
         ]);
     }
 
