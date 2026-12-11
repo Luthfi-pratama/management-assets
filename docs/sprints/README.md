@@ -41,13 +41,13 @@ Baca AGENTS.md, lalu perbaiki semua temuan berstatus WAJIB PERBAIKI di docs/spri
 | 01 | Master Data, Pengguna, Konfigurasi | [01-master-data-user](../agents/01-master-data-user/AGENT.md) | UAT-01 (sebagian) | Lulus | [review](reviews/sprint-01-review.md) |
 | 02 | Data Aset, Impor, Label QR, Scan | [02-aset-label-qr](../agents/02-aset-label-qr/AGENT.md) | UAT-01, UAT-02 | Lulus | [review](reviews/sprint-02-review.md) |
 | 03 | Penerimaan Aset Baru | [03-penerimaan-aset](../agents/03-penerimaan-aset/AGENT.md) | — | Lulus | [review](reviews/sprint-03-review.md) |
-| 04 | Tiket Kerusakan & Corrective | [04-tiket-kerusakan](../agents/04-tiket-kerusakan/AGENT.md) | UAT-03 | Belum mulai | — |
-| 05 | PM & Kalibrasi | [05-pm-kalibrasi](../agents/05-pm-kalibrasi/AGENT.md) | UAT-04 | Belum mulai | — |
-| 06 | Persetujuan, Mutasi, Peminjaman | [06-persetujuan-mutasi-peminjaman](../agents/06-persetujuan-mutasi-peminjaman/AGENT.md) | UAT-05, UAT-06 | Belum mulai | — |
-| 07 | Penghapusan Aset | [07-penghapusan](../agents/07-penghapusan/AGENT.md) | UAT-08 | Belum mulai | — |
-| 08 | Stock Opname | [08-stock-opname](../agents/08-stock-opname/AGENT.md) | UAT-07 | Belum mulai | — |
-| 09 | Garansi, Kontrak, Notifikasi | [09-garansi-notifikasi](../agents/09-garansi-notifikasi/AGENT.md) | — | Belum mulai | — |
-| 10 | Penyusutan, Dashboard, Laporan, Audit Log | [10-dashboard-laporan-audit](../agents/10-dashboard-laporan-audit/AGENT.md) | UAT-09, UAT-10 | Belum mulai | — |
+| 04 | Tiket Kerusakan & Corrective | [04-tiket-kerusakan](../agents/04-tiket-kerusakan/AGENT.md) | UAT-03 | Selesai (menunggu review) | [sprint-04](reports/sprint-04.md) |
+| 05 | PM & Kalibrasi | [05-pm-kalibrasi](../agents/05-pm-kalibrasi/AGENT.md) | UAT-04 | Selesai (menunggu review) | [sprint-05](reports/sprint-05.md) |
+| 06 | Persetujuan, Mutasi, Peminjaman | [06-persetujuan-mutasi-peminjaman](../agents/06-persetujuan-mutasi-peminjaman/AGENT.md) | UAT-05, UAT-06 | Selesai (menunggu review) | [sprint-06](reports/sprint-06.md) |
+| 07 | Penghapusan Aset | [07-penghapusan](../agents/07-penghapusan/AGENT.md) | UAT-08 | Selesai (menunggu review) | [sprint-07](reports/sprint-07.md) |
+| 08 | Stock Opname | [08-stock-opname](../agents/08-stock-opname/AGENT.md) | UAT-07 | Selesai (menunggu review) | [sprint-08](reports/sprint-08.md) |
+| 09 | Garansi, Kontrak, Notifikasi | [09-garansi-notifikasi](../agents/09-garansi-notifikasi/AGENT.md) | — | Selesai (menunggu review) | [sprint-09](reports/sprint-09.md) |
+| 10 | Penyusutan, Dashboard, Laporan, Audit Log | [10-dashboard-laporan-audit](../agents/10-dashboard-laporan-audit/AGENT.md) | UAT-09, UAT-10 | Selesai (menunggu review) | [sprint-10](reports/sprint-10.md) |
 | 11 | Hardening, Backup, Persiapan UAT | [11-hardening-uat](../agents/11-hardening-uat/AGENT.md) | UAT-01 s.d. UAT-13 | Belum mulai | — |
 
 Nilai Status: `Belum mulai` · `Dikerjakan` · `Selesai (menunggu review)` · `Perlu perbaikan` · `Lulus`.
