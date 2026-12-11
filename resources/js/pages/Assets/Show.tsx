@@ -79,6 +79,8 @@ interface AssetDetail {
     acquisition_date: string | null;
     acquisition_value: number | null;
     residual_value: number | null;
+    book_value?: number | null;
+    accumulated_depreciation?: number | null;
     useful_life_months: number;
     funding_source_name: string | null;
     contract_number: string | null;
@@ -124,6 +126,71 @@ interface AssetDetail {
         function_test_result: string | null;
         confirmed_at: string | null;
     }>;
+    tickets: Array<{
+        id: number;
+        number: string;
+        urgency: string;
+        status: string;
+        symptom: string;
+        reporter_name: string | null;
+        assignee_name: string | null;
+        cost: number;
+        is_sla_breached: boolean;
+        created_at: string | null;
+    }>;
+    maintenance_schedules: Array<{
+        id: number;
+        type: string;
+        type_label: string;
+        interval_months: number;
+        next_due_on: string | null;
+        planned_executor_label: string;
+        is_active: boolean;
+    }>;
+    maintenance_records: Array<{
+        id: number;
+        type: string;
+        type_label: string;
+        performed_on: string | null;
+        executor_name: string;
+        result: string;
+        result_label: string;
+        certificate_number: string | null;
+        certificate_valid_until: string | null;
+        next_due_on: string | null;
+        certificate_download_url: string | null;
+    }>;
+    loans: Array<{
+        id: number;
+        number: string;
+        owner_unit_name: string | null;
+        borrower_unit_name: string | null;
+        starts_on: string | null;
+        due_on: string | null;
+        status: string;
+    }>;
+    disposal_sk: {
+        disposal_id: number;
+        number: string;
+        sk_number: string | null;
+        sk_date: string | null;
+        follow_up_type_label: string | null;
+    } | null;
+    active_opname: {
+        opname_id: number;
+        opname_number: string;
+        room_id: number;
+        condition: string;
+        result: string;
+    } | null;
+    service_contracts?: Array<{
+        id: number;
+        number: string;
+        vendor_name: string | null;
+        starts_on: string | null;
+        ends_on: string | null;
+        is_active: boolean;
+    }>;
 }
 
 interface ShowProps {
@@ -136,6 +203,7 @@ interface ShowProps {
         print_label: boolean;
         upload_attachment: boolean;
         update_technical: boolean;
+        report_ticket?: boolean;
     };
     attachmentCategories: Array<{ value: string; label: string }>;
     cancelReasons: string[];
@@ -312,6 +380,45 @@ export default function AssetsShow({
                                 </Link>
                             </Button>
                         )}
+                        {asset.active_opname && (
+                            <Button
+                                variant="secondary"
+                                onClick={() =>
+                                    router.post(
+                                        route(
+                                            'stock-opnames.check',
+                                            asset.active_opname!.opname_id,
+                                        ),
+                                        {
+                                            code: asset.inventory_code,
+                                            found_room_id:
+                                                asset.active_opname!.room_id,
+                                            condition_found:
+                                                asset.active_opname!.condition,
+                                            label_ok: true,
+                                        },
+                                    )
+                                }
+                            >
+                                <CheckCircle2 className="h-4 w-4" />
+                                <span>
+                                    Tandai Ditemukan (
+                                    {asset.active_opname.opname_number})
+                                </span>
+                            </Button>
+                        )}
+                        {can.report_ticket && (
+                            <Button variant="primary" asChild>
+                                <Link
+                                    href={route('tickets.create', {
+                                        asset_id: asset.id,
+                                    })}
+                                >
+                                    <Wrench className="h-4 w-4" />
+                                    <span>Laporkan Kerusakan</span>
+                                </Link>
+                            </Button>
+                        )}
                         {can.validate && (
                             <Button
                                 variant="primary"
@@ -374,6 +481,23 @@ export default function AssetsShow({
                     <strong>Draf ini telah dibatalkan</strong> pada{' '}
                     {formatDateTime(asset.cancelled_at)}. Alasan:{' '}
                     {asset.cancelled_reason}
+                </Card>
+            )}
+
+            {asset.status === 'DIHAPUSKAN' && asset.disposal_sk && (
+                <Card className="mb-6 border-[var(--color-border-strong)] bg-[var(--color-neutral-soft)] p-4 text-sm text-[var(--color-text)]">
+                    Aset ini telah dihapuskan berdasarkan SK No.{' '}
+                    <strong>{asset.disposal_sk.sk_number || '-'}</strong>{' '}
+                    tanggal{' '}
+                    <strong>
+                        {asset.disposal_sk.sk_date
+                            ? formatDate(asset.disposal_sk.sk_date)
+                            : '-'}
+                    </strong>
+                    {asset.disposal_sk.follow_up_type_label
+                        ? ` (${asset.disposal_sk.follow_up_type_label})`
+                        : ''}
+                    .
                 </Card>
             )}
 
@@ -542,6 +666,27 @@ export default function AssetsShow({
                                             </span>
                                         }
                                     />
+                                    <ProfileRow
+                                        label="Akumulasi Penyusutan"
+                                        value={
+                                            <span className="tabular-nums">
+                                                {formatRupiah(
+                                                    asset.accumulated_depreciation ??
+                                                        0,
+                                                )}
+                                            </span>
+                                        }
+                                    />
+                                    <ProfileRow
+                                        label="Nilai Buku Saat Ini"
+                                        value={
+                                            <span className="font-semibold tabular-nums text-[var(--color-accent)]">
+                                                {formatRupiah(
+                                                    asset.book_value ?? 0,
+                                                )}
+                                            </span>
+                                        }
+                                    />
                                 </>
                             )}
                             <ProfileRow
@@ -573,6 +718,33 @@ export default function AssetsShow({
                     </Card>
 
                     {/* Small QR Card */}
+                    {asset.service_contracts &&
+                        asset.service_contracts.length > 0 && (
+                            <Card className="p-6">
+                                <h3 className="mb-3 text-sm font-semibold text-[var(--color-text)]">
+                                    Kontrak Servis Terkait
+                                </h3>
+                                <div className="space-y-2">
+                                    {asset.service_contracts.map((c) => (
+                                        <Link
+                                            key={c.id}
+                                            href={route('contracts.show', c.id)}
+                                            className="block rounded-[10px] border border-[var(--color-border)] p-2.5 text-xs hover:bg-[var(--color-surface-muted)]"
+                                        >
+                                            <div className="font-mono font-semibold text-[var(--color-text)]">
+                                                {c.number}
+                                            </div>
+                                            <div className="text-[var(--color-text-muted)]">
+                                                {c.vendor_name || '-'} • s.d.{' '}
+                                                {c.ends_on
+                                                    ? formatDate(c.ends_on)
+                                                    : '-'}
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            </Card>
+                        )}
                     <Card className="p-6">
                         <div className="flex items-center gap-4">
                             <div
@@ -824,29 +996,215 @@ export default function AssetsShow({
                             </div>
                         )}
 
-                        {activeTab === 'service' && (
-                            <EmptyState
-                                icon={Wrench}
-                                title="Belum ada riwayat servis"
-                                description="Riwayat tiket kerusakan dan perbaikan korektif akan muncul setelah modul Tiket aktif (Sprint 04)."
-                            />
-                        )}
+                        {activeTab === 'service' &&
+                            (asset.tickets.length === 0 ? (
+                                <EmptyState
+                                    icon={Wrench}
+                                    title="Belum ada riwayat servis"
+                                    description="Belum ada tiket kerusakan atau perbaikan korektif pada aset ini."
+                                />
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {asset.tickets.map((t) => (
+                                        <Link
+                                            key={t.id}
+                                            href={route('tickets.show', t.id)}
+                                            className="block rounded-[12px] border border-[var(--color-border)] p-3.5 transition hover:bg-[var(--color-surface-muted)]"
+                                        >
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="font-mono text-sm font-semibold text-[var(--color-text)]">
+                                                    {t.number}
+                                                </div>
+                                                <div className="flex items-center gap-1.5">
+                                                    <StatusBadge
+                                                        type="urgency"
+                                                        value={t.urgency}
+                                                    />
+                                                    <StatusBadge
+                                                        type="ticket"
+                                                        value={t.status}
+                                                    />
+                                                </div>
+                                            </div>
+                                            <p className="mt-1.5 line-clamp-2 text-sm text-[var(--color-text-secondary)]">
+                                                {t.symptom}
+                                            </p>
+                                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-text-muted)]">
+                                                <span>
+                                                    Pelapor:{' '}
+                                                    {t.reporter_name || '-'} •
+                                                    Teknisi:{' '}
+                                                    {t.assignee_name ||
+                                                        'Belum ditugaskan'}
+                                                </span>
+                                                <span>
+                                                    {t.created_at
+                                                        ? formatDateTime(
+                                                              t.created_at,
+                                                          )
+                                                        : '-'}
+                                                </span>
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            ))}
 
-                        {activeTab === 'calibration' && (
-                            <EmptyState
-                                icon={Activity}
-                                title="Belum ada riwayat kalibrasi & PM"
-                                description="Jadwal dan sertifikat pemeliharaan preventif/kalibrasi akan tampil setelah modul PM & Kalibrasi aktif (Sprint 05)."
-                            />
-                        )}
+                        {activeTab === 'calibration' &&
+                            (asset.maintenance_schedules.length === 0 &&
+                            asset.maintenance_records.length === 0 ? (
+                                <EmptyState
+                                    icon={Activity}
+                                    title="Belum ada riwayat kalibrasi & PM"
+                                    description="Belum ada jadwal atau catatan pelaksanaan PM/Kalibrasi pada aset ini."
+                                />
+                            ) : (
+                                <div className="space-y-4">
+                                    {asset.maintenance_schedules.length > 0 && (
+                                        <div className="space-y-2">
+                                            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                                                Jadwal Aktif
+                                            </div>
+                                            {asset.maintenance_schedules.map(
+                                                (s) => (
+                                                    <div
+                                                        key={s.id}
+                                                        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--color-border)] p-3"
+                                                    >
+                                                        <div>
+                                                            <div className="text-sm font-semibold text-[var(--color-text)]">
+                                                                {s.type_label}{' '}
+                                                                (Setiap{' '}
+                                                                {
+                                                                    s.interval_months
+                                                                }{' '}
+                                                                bulan)
+                                                            </div>
+                                                            <div className="text-xs text-[var(--color-text-muted)]">
+                                                                Pelaksana:{' '}
+                                                                {
+                                                                    s.planned_executor_label
+                                                                }{' '}
+                                                                • Jatuh tempo:{' '}
+                                                                {s.next_due_on
+                                                                    ? formatDate(
+                                                                          s.next_due_on,
+                                                                      )
+                                                                    : '-'}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ),
+                                            )}
+                                        </div>
+                                    )}
 
-                        {activeTab === 'loans' && (
-                            <EmptyState
-                                icon={ArrowLeftRight}
-                                title="Belum ada riwayat peminjaman"
-                                description="Catatan peminjaman aset antar unit akan tampil setelah modul Peminjaman aktif (Sprint 06)."
-                            />
-                        )}
+                                    {asset.maintenance_records.length > 0 && (
+                                        <div className="space-y-2">
+                                            <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
+                                                Riwayat Pelaksanaan
+                                            </div>
+                                            {asset.maintenance_records.map(
+                                                (r) => (
+                                                    <div
+                                                        key={r.id}
+                                                        className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[var(--color-border)] p-3"
+                                                    >
+                                                        <div>
+                                                            <div className="flex items-center gap-2">
+                                                                <span className="text-sm font-semibold text-[var(--color-text)]">
+                                                                    {
+                                                                        r.type_label
+                                                                    }{' '}
+                                                                    —{' '}
+                                                                    {r.performed_on
+                                                                        ? formatDate(
+                                                                              r.performed_on,
+                                                                          )
+                                                                        : '-'}
+                                                                </span>
+                                                                <StatusBadge
+                                                                    type="maintenance_result"
+                                                                    value={
+                                                                        r.result
+                                                                    }
+                                                                />
+                                                            </div>
+                                                            <div className="mt-1 text-xs text-[var(--color-text-muted)]">
+                                                                Pelaksana:{' '}
+                                                                {
+                                                                    r.executor_name
+                                                                }
+                                                                {r.certificate_number
+                                                                    ? ` • No. Sertifikat: ${r.certificate_number}`
+                                                                    : ''}
+                                                            </div>
+                                                        </div>
+                                                        {r.certificate_download_url && (
+                                                            <Button
+                                                                size="sm"
+                                                                variant="secondary"
+                                                                asChild
+                                                            >
+                                                                <a
+                                                                    href={
+                                                                        r.certificate_download_url
+                                                                    }
+                                                                >
+                                                                    <Download className="h-3.5 w-3.5" />
+                                                                    <span>
+                                                                        Sertifikat
+                                                                    </span>
+                                                                </a>
+                                                            </Button>
+                                                        )}
+                                                    </div>
+                                                ),
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+
+                        {activeTab === 'loans' &&
+                            (asset.loans.length === 0 ? (
+                                <EmptyState
+                                    icon={ArrowLeftRight}
+                                    title="Belum ada riwayat peminjaman"
+                                    description="Belum ada catatan peminjaman antar unit untuk aset ini."
+                                />
+                            ) : (
+                                <div className="space-y-2.5">
+                                    {asset.loans.map((l) => (
+                                        <Link
+                                            key={l.id}
+                                            href={route('loans.show', l.id)}
+                                            className="block rounded-[12px] border border-[var(--color-border)] p-3.5 transition hover:bg-[var(--color-surface-muted)]"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="font-mono text-sm font-semibold text-[var(--color-text)]">
+                                                    {l.number}
+                                                </span>
+                                                <StatusBadge
+                                                    type="loan"
+                                                    value={l.status}
+                                                />
+                                            </div>
+                                            <div className="mt-1 text-xs text-[var(--color-text-muted)]">
+                                                {l.owner_unit_name} →{' '}
+                                                {l.borrower_unit_name} •{' '}
+                                                {l.starts_on
+                                                    ? formatDate(l.starts_on)
+                                                    : '-'}{' '}
+                                                s.d.{' '}
+                                                {l.due_on
+                                                    ? formatDate(l.due_on)
+                                                    : '-'}
+                                            </div>
+                                        </Link>
+                                    ))}
+                                </div>
+                            ))}
                     </Card>
                 </div>
             </div>

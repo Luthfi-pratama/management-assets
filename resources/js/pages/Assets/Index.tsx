@@ -47,6 +47,7 @@ interface IndexProps {
         unit_id: string;
         category_id: string;
         subcategory_id: string;
+        compliance: string;
         cancelled: string;
     };
     canViewValue: boolean;
@@ -362,6 +363,30 @@ export default function AssetsIndex({
                             options={[
                                 { value: 'all', label: 'Semua sub-kategori' },
                                 ...filteredSubcategories,
+                            ]}
+                        />
+                        <FilterSelect
+                            label="Filter Kepatuhan"
+                            value={filters.compliance || 'all'}
+                            onChange={(v) => setFilter('compliance', v)}
+                            options={[
+                                { value: 'all', label: 'Semua kepatuhan' },
+                                {
+                                    value: 'KALIBRASI_KEDALUWARSA',
+                                    label: 'Kalibrasi Kedaluwarsa',
+                                },
+                                {
+                                    value: 'PERLU_KALIBRASI',
+                                    label: 'Perlu Kalibrasi',
+                                },
+                                {
+                                    value: 'PERLU_SERVIS',
+                                    label: 'Perlu Servis (PM)',
+                                },
+                                {
+                                    value: 'GARANSI_HAMPIR_HABIS',
+                                    label: 'Garansi Hampir Habis',
+                                },
                             ]}
                         />
                     </div>

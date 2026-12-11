@@ -19,7 +19,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
     className,
     onItemClick,
 }) => {
-    const { url } = usePage();
+    const { url, props } = usePage();
+    const badges =
+        (props as unknown as { badges?: Record<string, number> }).badges || {};
     const navGroups = getFilteredNavigation(user);
     const canCreateAsset = can(user, 'asset.create');
 
@@ -111,11 +113,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                                         </div>
 
                                         {/* Badge if any */}
-                                        {item.badgeKey && (
-                                            <span className="flex h-5 w-5 items-center justify-center rounded-[6px] bg-[var(--color-accent)] text-[10px] font-semibold tabular-nums text-white">
-                                                3
-                                            </span>
-                                        )}
+                                        {item.badgeKey &&
+                                            (badges[item.badgeKey] ?? 0) >
+                                                0 && (
+                                                <span className="flex h-5 min-w-5 items-center justify-center rounded-[6px] bg-[var(--color-accent)] px-1 text-[10px] font-semibold tabular-nums text-white">
+                                                    {badges[item.badgeKey]}
+                                                </span>
+                                            )}
                                     </Link>
                                 );
                             })}

@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\AssetStatus;
+use App\Enums\LoanStatus;
 use App\Models\Asset;
 use App\Models\User;
 
@@ -23,7 +24,16 @@ class AssetPolicy
             return true;
         }
 
-        return $user->units()->where('units.id', $asset->unit_id)->exists();
+        if ($user->units()->where('units.id', $asset->unit_id)->exists()) {
+            return true;
+        }
+
+        $unitIds = $user->units()->pluck('units.id')->all();
+
+        return $unitIds !== [] && $asset->loans()
+            ->where('status', LoanStatus::DIPINJAM->value)
+            ->whereIn('borrower_unit_id', $unitIds)
+            ->exists();
     }
 
     public function create(User $user): bool

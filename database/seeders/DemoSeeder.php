@@ -2,11 +2,27 @@
 
 namespace Database\Seeders;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\ApprovalStep;
 use App\Enums\AssetCondition;
 use App\Enums\AssetReceiptStatus;
 use App\Enums\AssetStatus;
+use App\Enums\DisposalReasonType;
+use App\Enums\DisposalStatus;
 use App\Enums\FunctionTestResult;
+use App\Enums\LoanStatus;
+use App\Enums\MaintenanceResult;
+use App\Enums\MaintenanceType;
+use App\Enums\MutationStatus;
+use App\Enums\PlannedExecutor;
+use App\Enums\StockOpnameItemResult;
+use App\Enums\StockOpnameStatus;
 use App\Enums\TechnicianField;
+use App\Enums\TicketFunctionTestResult;
+use App\Enums\TicketStatus;
+use App\Enums\TicketUsability;
+use App\Enums\Urgency;
+use App\Models\Approval;
 use App\Models\Asset;
 use App\Models\AssetLocationHistory;
 use App\Models\AssetReceipt;
@@ -14,8 +30,19 @@ use App\Models\AssetReceiptItem;
 use App\Models\AssetSubcategory;
 use App\Models\BmdCode;
 use App\Models\Brand;
+use App\Models\Disposal;
+use App\Models\DisposalItem;
 use App\Models\FundingSource;
+use App\Models\Loan;
+use App\Models\MaintenanceRecord;
+use App\Models\MaintenanceSchedule;
+use App\Models\Mutation;
 use App\Models\Room;
+use App\Models\ServiceContract;
+use App\Models\StockOpname;
+use App\Models\StockOpnameItem;
+use App\Models\Ticket;
+use App\Models\TicketStatusHistory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Models\Vendor;
@@ -193,6 +220,12 @@ class DemoSeeder extends Seeder
 
         // 4. Seed sample BAST receipts & initial maintenance schedules (Sprint 03)
         $this->seedSampleReceipts();
+        $this->seedSampleTickets();
+        $this->seedSampleMaintenance();
+        $this->seedSampleMutationsAndLoans();
+        $this->seedSampleDisposals();
+        $this->seedSampleStockOpnames();
+        $this->seedSampleContracts();
     }
 
     private function seedPilotAssets(): void
@@ -525,5 +558,382 @@ class DemoSeeder extends Seeder
                 'requires_function_test' => true,
             ]);
         }
+    }
+
+    private function seedSampleTickets(): void
+    {
+        if (Ticket::query()->exists()) {
+            return;
+        }
+
+        $numberGenerator = app(NumberGenerator::class);
+        $stafIcu = User::query()->where('username', 'staf_unit')->first();
+        $pjIcu = User::query()->where('username', 'pj_unit')->first();
+        $pjIgd = User::query()->where('username', 'pj_igd')->first();
+        $teknisiElektro = User::query()->where('username', 'teknisi')->first();
+        $teknisiIt = User::query()->where('username', 'teknisi_it')->first();
+        $vendor = Vendor::query()->first();
+
+        if (! $stafIcu || ! $pjIcu || ! $teknisiElektro) {
+            return;
+        }
+
+        $readyAssets = Asset::query()
+            ->with(['subcategory', 'unit'])
+            ->where('status', AssetStatus::SIAP_PAKAI->value)
+            ->orderBy('id')
+            ->limit(18)
+            ->get();
+
+        if ($readyAssets->isEmpty()) {
+            return;
+        }
+
+        $scenarios = [
+            ['status' => TicketStatus::BARU, 'urgency' => Urgency::KRITIS, 'breached' => true, 'symptom' => 'Alarm tekanan terus berbunyi dan layar mati mendadak saat pemantauan pasien.'],
+            ['status' => TicketStatus::BARU, 'urgency' => Urgency::TINGGI, 'breached' => false, 'symptom' => 'Sensor saturasi tidak membaca nilai dengan stabil sejak pagi.'],
+            ['status' => TicketStatus::BARU, 'urgency' => Urgency::SEDANG, 'breached' => false, 'symptom' => 'Tombol panel depan terasa keras dan kadang tidak merespon.'],
+            ['status' => TicketStatus::DITUGASKAN, 'urgency' => Urgency::TINGGI, 'breached' => true, 'symptom' => 'Kabel daya longgar dan menimbulkan percikan kecil saat digerakkan.'],
+            ['status' => TicketStatus::DITUGASKAN, 'urgency' => Urgency::RENDAH, 'breached' => false, 'symptom' => 'Roda pengunci bagian kanan macet saat dipindahkan.'],
+            ['status' => TicketStatus::DIKERJAKAN, 'urgency' => Urgency::TINGGI, 'breached' => false, 'symptom' => 'Pompa infus menampilkan kode error E04 saat kalibrasi aliran.'],
+            ['status' => TicketStatus::DIKERJAKAN, 'urgency' => Urgency::SEDANG, 'breached' => false, 'symptom' => 'Lampu indikator baterai berkedip merah meski terhubung listrik.'],
+            ['status' => TicketStatus::MENUNGGU_SUKU_CADANG, 'urgency' => Urgency::TINGGI, 'breached' => true, 'symptom' => 'Selang vakum bocor dan perlu penggantian katup regulator.'],
+            ['status' => TicketStatus::DI_VENDOR, 'urgency' => Urgency::TINGGI, 'breached' => false, 'symptom' => 'Modul board utama mengalami kerusakan dan dikirim ke vendor resmi.'],
+            ['status' => TicketStatus::SELESAI, 'urgency' => Urgency::SEDANG, 'breached' => false, 'symptom' => 'Kalibrasi internal layar sentuh meleset sekitar 1 cm.'],
+            ['status' => TicketStatus::SELESAI, 'urgency' => Urgency::RENDAH, 'breached' => false, 'symptom' => 'Suara kipas pendingin berisik dan bergetar.'],
+            ['status' => TicketStatus::DITUTUP, 'urgency' => Urgency::TINGGI, 'breached' => false, 'symptom' => 'Baterai cadangan cepat habis dalam 10 menit.'],
+            ['status' => TicketStatus::DITUTUP, 'urgency' => Urgency::SEDANG, 'breached' => false, 'symptom' => 'Konektor LAN/jaringan sering terputus-putus.'],
+            ['status' => TicketStatus::DITUTUP, 'urgency' => Urgency::RENDAH, 'breached' => false, 'symptom' => 'Printer struk tidak menarik kertas dengan rata.'],
+            ['status' => TicketStatus::DIBATALKAN, 'urgency' => Urgency::RENDAH, 'breached' => false, 'symptom' => 'Laporan ganda tidak sengaja dibuat saat pengecekan shift.'],
+        ];
+
+        $now = now('Asia/Jakarta');
+
+        foreach ($scenarios as $index => $item) {
+            $asset = $readyAssets[$index % $readyAssets->count()];
+            $field = $asset->subcategory?->technician_field ?? TechnicianField::ELEKTROMEDIS;
+            $assignee = $field === TechnicianField::IT ? ($teknisiIt ?? $teknisiElektro) : $teknisiElektro;
+            $reporter = $asset->unit?->code === 'IGD' && $pjIgd ? $pjIgd : $stafIcu;
+            $status = $item['status'];
+            $isAssigned = ! in_array($status, [TicketStatus::BARU, TicketStatus::DIBATALKAN], true);
+
+            $createdAt = $item['breached'] ? $now->copy()->subDays(4) : $now->copy()->subHours(6 + $index);
+
+            $ticket = Ticket::query()->create([
+                'number' => $numberGenerator->generate('TKT', 'tickets', 'number', $createdAt),
+                'asset_id' => $asset->id,
+                'reporter_id' => $reporter->id,
+                'urgency' => $item['urgency'],
+                'symptom' => $item['symptom'],
+                'usability' => $item['urgency'] === Urgency::KRITIS ? TicketUsability::TIDAK : TicketUsability::TERBATAS,
+                'status' => $status,
+                'technician_field' => $field,
+                'assigned_to' => $isAssigned ? $assignee->id : null,
+                'response_due_at' => $createdAt->copy()->addHours(2),
+                'resolution_due_at' => $createdAt->copy()->addHours(24),
+                'responded_at' => $isAssigned ? $createdAt->copy()->addMinutes(25) : null,
+                'started_at' => in_array($status, [TicketStatus::DIKERJAKAN, TicketStatus::MENUNGGU_SUKU_CADANG, TicketStatus::DI_VENDOR, TicketStatus::SELESAI, TicketStatus::DITUTUP], true)
+                    ? $createdAt->copy()->addMinutes(40)
+                    : null,
+                'completed_at' => in_array($status, [TicketStatus::SELESAI, TicketStatus::DITUTUP], true)
+                    ? $createdAt->copy()->addHours(3)
+                    : null,
+                'closed_at' => $status === TicketStatus::DITUTUP ? $createdAt->copy()->addHours(5) : null,
+                'cancelled_reason' => $status === TicketStatus::DIBATALKAN ? 'Laporan ganda oleh pelapor.' : null,
+                'diagnosis' => in_array($status, [TicketStatus::DIKERJAKAN, TicketStatus::MENUNGGU_SUKU_CADANG, TicketStatus::DI_VENDOR, TicketStatus::SELESAI, TicketStatus::DITUTUP], true)
+                    ? 'Pemeriksaan modul daya dan konektor sensor.'
+                    : null,
+                'action_taken' => in_array($status, [TicketStatus::SELESAI, TicketStatus::DITUTUP], true)
+                    ? 'Pembersihan konektor, penggantian komponen, dan uji fungsi.'
+                    : null,
+                'spare_parts' => $status === TicketStatus::MENUNGGU_SUKU_CADANG ? 'Katup regulator vakum' : null,
+                'cost' => in_array($status, [TicketStatus::SELESAI, TicketStatus::DITUTUP], true) ? 350000 : 0,
+                'vendor_id' => $status === TicketStatus::DI_VENDOR ? $vendor?->id : null,
+                'sent_to_vendor_at' => $status === TicketStatus::DI_VENDOR ? $createdAt->copy()->addHours(2) : null,
+                'function_test_result' => in_array($status, [TicketStatus::SELESAI, TicketStatus::DITUTUP], true)
+                    ? TicketFunctionTestResult::LAIK
+                    : null,
+                'is_sla_breached' => $item['breached'],
+            ]);
+
+            TicketStatusHistory::query()->create([
+                'ticket_id' => $ticket->id,
+                'from_status' => null,
+                'to_status' => TicketStatus::BARU,
+                'note' => 'Tiket kerusakan dilaporkan.',
+                'changed_by' => $reporter->id,
+            ]);
+
+            if ($status !== TicketStatus::BARU) {
+                TicketStatusHistory::query()->create([
+                    'ticket_id' => $ticket->id,
+                    'from_status' => TicketStatus::BARU,
+                    'to_status' => $status,
+                    'note' => 'Status tiket diperbarui pada data demo.',
+                    'changed_by' => $status === TicketStatus::DITUTUP ? $pjIcu->id : $assignee->id,
+                ]);
+            }
+        }
+    }
+
+    private function seedSampleMaintenance(): void
+    {
+        $teknisi = User::query()->where('username', 'teknisi')->first();
+        $vendor = Vendor::query()->first();
+
+        if (! $teknisi) {
+            return;
+        }
+
+        $today = now('Asia/Jakarta')->startOfDay();
+
+        $assets = Asset::query()
+            ->with('subcategory')
+            ->whereNull('cancelled_at')
+            ->where('status', '!=', AssetStatus::DIHAPUSKAN->value)
+            ->orderBy('id')
+            ->get();
+
+        $dueOffsets = [-5, 3, 18, 45, 90];
+        $idx = 0;
+
+        foreach ($assets as $asset) {
+            $subcat = $asset->subcategory;
+            if (! $subcat) {
+                continue;
+            }
+
+            if ($subcat->pm_interval_months) {
+                $offset = $dueOffsets[$idx % count($dueOffsets)];
+                MaintenanceSchedule::query()->firstOrCreate(
+                    [
+                        'asset_id' => $asset->id,
+                        'type' => MaintenanceType::PM,
+                    ],
+                    [
+                        'interval_months' => $subcat->pm_interval_months,
+                        'next_due_on' => $today->copy()->addDays($offset)->toDateString(),
+                        'planned_executor' => PlannedExecutor::INTERNAL,
+                        'vendor_id' => $asset->vendor_id,
+                        'is_active' => true,
+                    ],
+                );
+            }
+
+            if ($asset->requires_calibration) {
+                $offset = $dueOffsets[($idx + 1) % count($dueOffsets)];
+                $calSchedule = MaintenanceSchedule::query()->firstOrCreate(
+                    [
+                        'asset_id' => $asset->id,
+                        'type' => MaintenanceType::KALIBRASI,
+                    ],
+                    [
+                        'interval_months' => $subcat->calibration_interval_months ?: 12,
+                        'next_due_on' => $today->copy()->addDays($offset)->toDateString(),
+                        'planned_executor' => PlannedExecutor::INSTITUSI_PENGUJI,
+                        'vendor_id' => $vendor?->id,
+                        'is_active' => true,
+                    ],
+                );
+
+                if ($idx < 3 && ! MaintenanceRecord::query()->where('asset_id', $asset->id)->exists()) {
+                    $performedOn = $today->copy()->subMonths(6);
+                    MaintenanceRecord::query()->create([
+                        'schedule_id' => $calSchedule->id,
+                        'asset_id' => $asset->id,
+                        'type' => MaintenanceType::KALIBRASI,
+                        'performed_on' => $performedOn->toDateString(),
+                        'executor_type' => PlannedExecutor::INSTITUSI_PENGUJI,
+                        'executor_name' => 'BPFK Jakarta',
+                        'vendor_id' => $vendor?->id,
+                        'result' => MaintenanceResult::LULUS,
+                        'certificate_number' => sprintf('CERT/BPFK/%s/%03d', $performedOn->format('Y'), $idx + 1),
+                        'certificate_valid_until' => $calSchedule->next_due_on?->format('Y-m-d'),
+                        'cost' => 1250000,
+                        'notes' => 'Kalibrasi tahunan lulus sesuai standar Kemenkes.',
+                        'next_due_on' => $calSchedule->next_due_on?->format('Y-m-d'),
+                        'performed_by' => $teknisi->id,
+                    ]);
+                }
+            }
+
+            $idx++;
+        }
+    }
+
+    private function seedSampleMutationsAndLoans(): void
+    {
+        $pjIcu = User::query()->where('username', 'pj_unit')->first();
+        $pjIgd = User::query()->where('username', 'pj_igd')->first();
+        $admin = User::query()->where('username', 'admin_aset')->first();
+        $icu = Unit::query()->where('code', 'ICU')->first();
+        $igd = Unit::query()->where('code', 'IGD')->first();
+
+        if (! $pjIcu || ! $pjIgd || ! $admin || ! $icu || ! $igd) {
+            return;
+        }
+
+        $numberGenerator = app(NumberGenerator::class);
+        $icuRoom = Room::query()->where('unit_id', $icu->id)->first();
+        $igdRoom = Room::query()->where('unit_id', $igd->id)->first();
+        $icuAsset = Asset::query()->where('unit_id', $icu->id)->where('status', AssetStatus::SIAP_PAKAI->value)->first();
+
+        if ($icuAsset && $igdRoom && ! Mutation::query()->exists()) {
+            $mutation = Mutation::query()->create([
+                'number' => $numberGenerator->generate('MUT', 'mutations'),
+                'asset_id' => $icuAsset->id,
+                'from_room_id' => $icuAsset->room_id,
+                'from_unit_id' => $icu->id,
+                'to_room_id' => $igdRoom->id,
+                'to_unit_id' => $igd->id,
+                'reason' => 'Kebutuhan mendesak pelayanan IGD.',
+                'is_cross_unit' => true,
+                'requires_management' => (float) $icuAsset->acquisition_value >= 100_000_000,
+                'status' => MutationStatus::DIAJUKAN,
+                'requested_by' => $pjIcu->id,
+                'processed_by' => $admin->id,
+                'processed_at' => now(),
+                'previous_status' => AssetStatus::SIAP_PAKAI,
+            ]);
+
+            Approval::query()->create([
+                'approvable_type' => $mutation->getMorphClass(),
+                'approvable_id' => $mutation->id,
+                'step' => ApprovalStep::PEJABAT,
+                'sequence' => 1,
+                'decision' => ApprovalDecision::MENUNGGU,
+            ]);
+        }
+
+        $loanAsset = Asset::query()
+            ->where('unit_id', $icu->id)
+            ->where('status', AssetStatus::SIAP_PAKAI->value)
+            ->when($icuAsset, fn ($q) => $q->where('id', '!=', $icuAsset->id))
+            ->first();
+
+        if ($loanAsset && $igdRoom && ! Loan::query()->exists()) {
+            Loan::query()->create([
+                'number' => $numberGenerator->generate('PJM', 'loans'),
+                'asset_id' => $loanAsset->id,
+                'owner_unit_id' => $icu->id,
+                'borrower_unit_id' => $igd->id,
+                'borrower_room_id' => $igdRoom->id,
+                'requested_by' => $pjIgd->id,
+                'reason' => 'Peminjaman sementara untuk ruang observasi IGD.',
+                'starts_on' => now('Asia/Jakarta')->subDays(7)->toDateString(),
+                'due_on' => now('Asia/Jakarta')->subDays(1)->toDateString(),
+                'status' => LoanStatus::DIPINJAM,
+                'decided_by' => $pjIcu->id,
+                'decided_at' => now()->subDays(7),
+                'handed_over_at' => now()->subDays(7),
+            ]);
+        }
+    }
+
+    private function seedSampleDisposals(): void
+    {
+        if (Disposal::query()->exists()) {
+            return;
+        }
+
+        $admin = User::query()->where('username', 'admin_aset')->first();
+        $asset = Asset::query()->where('status', AssetStatus::TIDAK_LAIK_PAKAI->value)->first();
+
+        if (! $admin || ! $asset) {
+            return;
+        }
+
+        $numberGenerator = app(NumberGenerator::class);
+        $disposal = Disposal::query()->create([
+            'number' => $numberGenerator->generate('HPS', 'disposals'),
+            'reason_type' => DisposalReasonType::RUSAK_BERAT,
+            'description' => 'Unit mengalami kerusakan berat dan biaya perbaikan melebihi nilai ekonomis.',
+            'status' => DisposalStatus::MENUNGGU_REKOMENDASI_TEKNIS,
+            'requires_management' => false,
+            'proposed_by' => $admin->id,
+        ]);
+
+        DisposalItem::query()->create([
+            'disposal_id' => $disposal->id,
+            'asset_id' => $asset->id,
+            'previous_status' => $asset->status,
+            'book_value_at_proposal' => (float) $asset->acquisition_value,
+        ]);
+    }
+
+    private function seedSampleStockOpnames(): void
+    {
+        if (StockOpname::query()->exists()) {
+            return;
+        }
+
+        $admin = User::query()->where('username', 'admin_aset')->first();
+        $pjIcu = User::query()->where('username', 'pj_unit')->first();
+        $icu = Unit::query()->where('code', 'ICU')->first();
+
+        if (! $admin || ! $icu) {
+            return;
+        }
+
+        $numberGenerator = app(NumberGenerator::class);
+        $opname = StockOpname::query()->create([
+            'number' => $numberGenerator->generate('SO', 'stock_opnames'),
+            'name' => 'Stock Opname Triwulan IV ICU',
+            'period_start' => now('Asia/Jakarta')->toDateString(),
+            'period_end' => now('Asia/Jakarta')->addDays(7)->toDateString(),
+            'scope' => ['unit_ids' => [$icu->id]],
+            'status' => StockOpnameStatus::BERJALAN,
+            'created_by' => $admin->id,
+        ]);
+
+        $icuAssets = Asset::query()
+            ->where('unit_id', $icu->id)
+            ->whereNull('cancelled_at')
+            ->whereNotIn('status', [AssetStatus::DIHAPUSKAN->value, AssetStatus::TERDAFTAR_DRAFT->value])
+            ->get();
+
+        foreach ($icuAssets as $idx => $asset) {
+            $checked = $idx < 3;
+            StockOpnameItem::query()->create([
+                'stock_opname_id' => $opname->id,
+                'asset_id' => $asset->id,
+                'expected_room_id' => $asset->room_id,
+                'found_room_id' => $checked ? $asset->room_id : null,
+                'result' => $checked ? StockOpnameItemResult::SESUAI : StockOpnameItemResult::BELUM_DICEK,
+                'condition_found' => $checked ? $asset->condition : null,
+                'label_ok' => true,
+                'checked_by' => $checked ? $pjIcu?->id : null,
+                'checked_at' => $checked ? now() : null,
+            ]);
+        }
+    }
+
+    private function seedSampleContracts(): void
+    {
+        if (ServiceContract::query()->exists()) {
+            return;
+        }
+
+        $vendor = Vendor::query()->first();
+        $assets = Asset::query()->where('status', AssetStatus::SIAP_PAKAI->value)->limit(3)->get();
+
+        if (! $vendor || $assets->isEmpty()) {
+            return;
+        }
+
+        $today = now('Asia/Jakarta')->startOfDay();
+        $assets[0]->forceFill(['warranty_ends_on' => $today->copy()->addDays(45)->toDateString()])->save();
+
+        $contract = ServiceContract::query()->create([
+            'number' => 'KTR/RSUD/2026/001',
+            'vendor_id' => $vendor->id,
+            'starts_on' => $today->copy()->subMonths(10)->toDateString(),
+            'ends_on' => $today->copy()->addDays(45)->toDateString(),
+            'scope' => 'Pemeliharaan berkala dan kalibrasi alat medis ICU.',
+            'value' => 45_000_000,
+            'is_active' => true,
+        ]);
+
+        $contract->assets()->sync($assets->pluck('id')->all());
     }
 }

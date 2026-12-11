@@ -1,7 +1,8 @@
 <?php
 
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Notifications\NotificationController;
 use App\Http\Controllers\ProfileController;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -15,9 +16,9 @@ Route::get('/', function () {
 });
 
 // Dashboard
-Route::get('/dashboard', function () {
-    return Inertia::render('Dashboard/Index');
-})->middleware(['auth'])->name('dashboard');
+Route::get('/dashboard', [DashboardController::class, 'index'])
+    ->middleware(['auth'])
+    ->name('dashboard');
 
 // Design system: SUPER_ADMIN only, non-production env only
 Route::get('/design-system', function () {
@@ -36,33 +37,27 @@ Route::get('/design-system', function () {
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/notifications', [NotificationController::class, 'updatePreferences'])->name('profile.notifications.update');
 
     // Notifications endpoints
-    Route::get('/notifications/unread', function (Request $request) {
-        return response()->json([
-            'notifications' => $request->user()->unreadNotifications()->take(10)->get(),
-            'unread_count' => $request->user()->unreadNotifications()->count(),
-        ]);
-    })->name('notifications.unread');
-
-    Route::post('/notifications/{id}/read', function (Request $request, string $id) {
-        $notification = $request->user()->notifications()->where('id', $id)->first();
-        if ($notification) {
-            $notification->markAsRead();
-        }
-
-        return back();
-    })->name('notifications.mark-read');
-
-    Route::post('/notifications/mark-all-read', function (Request $request) {
-        $request->user()->unreadNotifications->markAsRead();
-
-        return back();
-    })->name('notifications.mark-all-read');
+    Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifications/unread', [NotificationController::class, 'unread'])->name('notifications.unread');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.mark-read');
+    Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
 
     require __DIR__.'/modules/administration.php';
     require __DIR__.'/modules/assets.php';
     require __DIR__.'/modules/receipts.php';
+    require __DIR__.'/modules/tickets.php';
+    require __DIR__.'/modules/maintenance.php';
+    require __DIR__.'/modules/approvals.php';
+    require __DIR__.'/modules/mutations.php';
+    require __DIR__.'/modules/loans.php';
+    require __DIR__.'/modules/disposals.php';
+    require __DIR__.'/modules/stock-opnames.php';
+    require __DIR__.'/modules/contracts.php';
+    require __DIR__.'/modules/reports.php';
+    require __DIR__.'/modules/audit-logs.php';
 });
 
 require __DIR__.'/auth.php';

@@ -38,6 +38,7 @@ class User extends Authenticatable
         'last_login_at',
         'technician_field',
         'is_ticket_coordinator',
+        'notification_preferences',
     ];
 
     /**
@@ -66,7 +67,15 @@ class User extends Authenticatable
             'locked_until' => 'datetime',
             'last_login_at' => 'datetime',
             'technician_field' => TechnicianField::class,
+            'notification_preferences' => 'array',
         ];
+    }
+
+    public function wantsEmailNotification(string $type): bool
+    {
+        $prefs = $this->notification_preferences ?? [];
+
+        return (bool) ($prefs[$type]['email'] ?? false);
     }
 
     public function units(): BelongsToMany

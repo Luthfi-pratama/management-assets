@@ -65,3 +65,20 @@ export enum FunctionTestResult {
     LULUS = 'LULUS',
     TIDAK_LULUS = 'TIDAK_LULUS',
 }
+
+export enum TicketUsability {
+    YA = 'YA',
+    TERBATAS = 'TERBATAS',
+    TIDAK = 'TIDAK',
+}
+
+export enum TicketFunctionTestResult {
+    LAIK = 'LAIK',
+    TIDAK_LAIK = 'TIDAK_LAIK',
+}
+
+export enum MaintenanceResult {
+    LULUS = 'LULUS',
+    LULUS_DENGAN_CATATAN = 'LULUS_DENGAN_CATATAN',
+    TIDAK_LULUS = 'TIDAK_LULUS',
+}

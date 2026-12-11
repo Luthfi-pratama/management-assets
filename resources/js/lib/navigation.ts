@@ -49,6 +49,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
                 title: 'Tiket Kerusakan',
                 href: '/tickets',
                 icon: 'Wrench',
+                badgeKey: 'unread_tickets',
                 permission: 'ticket.view',
             },
             {
@@ -91,7 +92,14 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
                 title: 'Persetujuan',
                 href: '/approvals',
                 icon: 'Stamp',
+                badgeKey: 'pending_approvals',
                 permission: ['mutation.approve', 'disposal.approve'],
+            },
+            {
+                title: 'Garansi & Kontrak',
+                href: '/contracts',
+                icon: 'FileText',
+                permission: 'contract.view',
             },
         ],
     },

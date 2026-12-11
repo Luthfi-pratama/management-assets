@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Assets;
 use App\Enums\AssetCondition;
 use App\Enums\AssetStatus;
 use App\Enums\AttachmentCategory;
+use App\Enums\MaintenanceType;
 use App\Enums\ReasonContext;
+use App\Enums\StockOpnameStatus;
 use App\Exceptions\InvalidAssetTransition;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Assets\CancelAssetRequest;
@@ -14,12 +16,19 @@ use App\Http\Requests\Assets\UpdateAssetRequest;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetSubcategory;
+use App\Models\DisposalItem;
+use App\Models\Loan;
+use App\Models\MaintenanceRecord;
 use App\Models\ReasonTemplate;
+use App\Models\StockOpnameItem;
+use App\Models\Ticket;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AssetService;
 use App\Services\AssetStatusService;
+use App\Services\DepreciationCalculator;
 use App\Services\MaintenanceScheduler;
+use App\Support\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,12 +62,13 @@ class AssetController extends Controller
             'unit_id' => (string) $request->query('unit_id', 'all'),
             'category_id' => (string) $request->query('category_id', 'all'),
             'subcategory_id' => (string) $request->query('subcategory_id', 'all'),
+            'compliance' => (string) $request->query('compliance', 'all'),
             'cancelled' => (string) $request->query('cancelled', 'exclude'),
         ];
 
         $query = Asset::query()
             ->visibleTo($user)
-            ->with(['subcategory.category', 'room.unit', 'brand']);
+            ->with(['subcategory.category', 'room.unit', 'brand', 'maintenanceSchedules']);
 
         if ($filters['cancelled'] === 'only') {
             $query->whereNotNull('cancelled_at');
@@ -95,6 +105,19 @@ class AssetController extends Controller
 
         if ($filters['subcategory_id'] !== 'all' && ctype_digit($filters['subcategory_id'])) {
             $query->where('subcategory_id', (int) $filters['subcategory_id']);
+        }
+
+        if ($filters['compliance'] !== 'all') {
+            $today = now('Asia/Jakarta')->toDateString();
+            $due30 = now('Asia/Jakarta')->addDays(30)->toDateString();
+
+            match ($filters['compliance']) {
+                'KALIBRASI_KEDALUWARSA' => $query->whereHas('maintenanceSchedules', fn ($q) => $q->where('is_active', true)->where('type', MaintenanceType::KALIBRASI->value)->whereDate('next_due_on', '<', $today)),
+                'PERLU_KALIBRASI' => $query->whereHas('maintenanceSchedules', fn ($q) => $q->where('is_active', true)->where('type', MaintenanceType::KALIBRASI->value)->whereDate('next_due_on', '>=', $today)->whereDate('next_due_on', '<=', $due30)),
+                'PERLU_SERVIS' => $query->whereHas('maintenanceSchedules', fn ($q) => $q->where('is_active', true)->where('type', MaintenanceType::PM->value)->whereDate('next_due_on', '<=', $due30)),
+                'GARANSI_HAMPIR_HABIS' => $query->whereNotNull('warranty_ends_on')->whereDate('warranty_ends_on', '>=', $today)->whereDate('warranty_ends_on', '<=', now('Asia/Jakarta')->addDays((int) Settings::get('warranty.warning_days'))->toDateString()),
+                default => null,
+            };
         }
 
         $assets = $query
@@ -202,10 +225,62 @@ class AssetController extends Controller
             'attachments.uploader',
             'labelPrints.printer',
             'receiptItems.receipt:id,number,bast_number,status,received_on',
+            'tickets.reporter',
+            'tickets.assignee',
+            'maintenanceSchedules',
+            'maintenanceRecords.performer',
+            'maintenanceRecords.attachments',
+            'loans.ownerUnit',
+            'loans.borrowerUnit',
+            'serviceContracts.vendor',
         ]);
 
         $qrUrl = rtrim((string) config('app.url'), '/').'/a/'.rawurlencode($asset->inventory_code);
         $qrSvg = (string) QrCode::format('svg')->size(140)->margin(0)->generate($qrUrl);
+
+        $disposalSk = null;
+        if ($asset->status === AssetStatus::DIHAPUSKAN) {
+            $disposalItem = DisposalItem::query()
+                ->with('disposal')
+                ->where('asset_id', $asset->id)
+                ->whereHas('disposal', fn ($q) => $q->whereNotNull('finalized_at'))
+                ->latest('id')
+                ->first();
+
+            if ($disposalItem?->disposal) {
+                $disposalSk = [
+                    'disposal_id' => $disposalItem->disposal->id,
+                    'number' => $disposalItem->disposal->number,
+                    'sk_number' => $disposalItem->disposal->sk_number,
+                    'sk_date' => $disposalItem->disposal->sk_date?->format('Y-m-d'),
+                    'follow_up_type_label' => $disposalItem->disposal->follow_up_type?->label(),
+                ];
+            }
+        }
+
+        $activeOpname = null;
+        if ($user->can('opname.check')) {
+            $opnameItem = StockOpnameItem::query()
+                ->with('stockOpname')
+                ->where('asset_id', $asset->id)
+                ->whereHas('stockOpname', fn ($q) => $q->where('status', StockOpnameStatus::BERJALAN->value))
+                ->latest('id')
+                ->first();
+
+            if ($opnameItem?->stockOpname && $user->can('check', $opnameItem->stockOpname)) {
+                $activeOpname = [
+                    'opname_id' => $opnameItem->stockOpname->id,
+                    'opname_number' => $opnameItem->stockOpname->number,
+                    'room_id' => $asset->room_id,
+                    'condition' => $asset->condition->value,
+                    'result' => $opnameItem->result->value,
+                ];
+            }
+        }
+
+        $depreciation = $canViewValue
+            ? app(DepreciationCalculator::class)->bookValueAt($asset, now('Asia/Jakarta'))
+            : null;
 
         return Inertia::render('Assets/Show', [
             'asset' => [
@@ -226,6 +301,8 @@ class AssetController extends Controller
                 'acquisition_date' => $asset->acquisition_date?->format('Y-m-d'),
                 'acquisition_value' => $canViewValue ? (float) $asset->acquisition_value : null,
                 'residual_value' => $canViewValue ? (float) $asset->residual_value : null,
+                'book_value' => $canViewValue ? $depreciation['book_value'] : null,
+                'accumulated_depreciation' => $canViewValue ? $depreciation['accumulated'] : null,
                 'useful_life_months' => $asset->useful_life_months,
                 'funding_source_name' => $asset->fundingSource?->name,
                 'contract_number' => $asset->contract_number,
@@ -305,6 +382,63 @@ class AssetController extends Controller
                     ])
                     ->values()
                     ->all(),
+                'tickets' => $asset->tickets->map(fn (Ticket $ticket): array => [
+                    'id' => $ticket->id,
+                    'number' => $ticket->number,
+                    'urgency' => $ticket->urgency->value,
+                    'status' => $ticket->status->value,
+                    'symptom' => $ticket->symptom,
+                    'reporter_name' => $ticket->reporter?->name,
+                    'assignee_name' => $ticket->assignee?->name,
+                    'cost' => (float) $ticket->cost,
+                    'is_sla_breached' => $ticket->is_sla_breached,
+                    'created_at' => $ticket->created_at?->toIso8601String(),
+                ])->values()->all(),
+                'maintenance_schedules' => $asset->maintenanceSchedules->map(fn ($s): array => [
+                    'id' => $s->id,
+                    'type' => $s->type->value,
+                    'type_label' => $s->type->label(),
+                    'interval_months' => $s->interval_months,
+                    'next_due_on' => $s->next_due_on?->format('Y-m-d'),
+                    'planned_executor_label' => $s->planned_executor->label(),
+                    'is_active' => $s->is_active,
+                ])->values()->all(),
+                'maintenance_records' => $asset->maintenanceRecords->map(function (MaintenanceRecord $r): array {
+                    $cert = $r->attachments->first();
+
+                    return [
+                        'id' => $r->id,
+                        'type' => $r->type->value,
+                        'type_label' => $r->type->label(),
+                        'performed_on' => $r->performed_on?->format('Y-m-d'),
+                        'executor_name' => $r->executor_name,
+                        'result' => $r->result->value,
+                        'result_label' => $r->result->label(),
+                        'certificate_number' => $r->certificate_number,
+                        'certificate_valid_until' => $r->certificate_valid_until?->format('Y-m-d'),
+                        'next_due_on' => $r->next_due_on?->format('Y-m-d'),
+                        'certificate_download_url' => $cert ? route('maintenance.certificates.download', [$r->id, $cert->id]) : null,
+                    ];
+                })->values()->all(),
+                'loans' => $asset->loans->map(fn (Loan $l): array => [
+                    'id' => $l->id,
+                    'number' => $l->number,
+                    'owner_unit_name' => $l->ownerUnit?->name,
+                    'borrower_unit_name' => $l->borrowerUnit?->name,
+                    'starts_on' => $l->starts_on?->format('Y-m-d'),
+                    'due_on' => $l->due_on?->format('Y-m-d'),
+                    'status' => $l->status->value,
+                ])->values()->all(),
+                'disposal_sk' => $disposalSk,
+                'active_opname' => $activeOpname,
+                'service_contracts' => $asset->serviceContracts->map(fn ($c): array => [
+                    'id' => $c->id,
+                    'number' => $c->number,
+                    'vendor_name' => $c->vendor?->name,
+                    'starts_on' => $c->starts_on?->format('Y-m-d'),
+                    'ends_on' => $c->ends_on?->format('Y-m-d'),
+                    'is_active' => $c->is_active,
+                ])->values()->all(),
             ],
             'canViewValue' => $canViewValue,
             'can' => [
@@ -314,6 +448,9 @@ class AssetController extends Controller
                 'print_label' => $user->can('printLabel', Asset::class),
                 'upload_attachment' => $user->can('uploadAttachment', $asset),
                 'update_technical' => $user->can('updateTechnical', $asset),
+                'report_ticket' => $user->can('create', [Ticket::class, $asset])
+                    && ! $asset->isCancelled()
+                    && ! in_array($asset->status->value, ['TERDAFTAR_DRAFT', 'DIUSULKAN_HAPUS', 'DIHAPUSKAN'], true),
             ],
             'attachmentCategories' => collect(AttachmentCategory::cases())->map(fn (AttachmentCategory $c): array => [
                 'value' => $c->value,

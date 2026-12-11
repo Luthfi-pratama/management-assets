@@ -41,7 +41,13 @@ interface StatusBadgeProps {
         | 'ticket'
         | 'compliance'
         | 'receipt'
-        | 'function_test';
+        | 'function_test'
+        | 'maintenance_result'
+        | 'mutation'
+        | 'loan'
+        | 'disposal'
+        | 'opname_status'
+        | 'opname_result';
     value: string | null | undefined;
     label?: string;
     variant?: StatusVariant;
@@ -69,7 +75,13 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
                 className,
             )}
         >
-            <span className={cn('h-1.5 w-1.5 rounded-full', styles.dot)} />
+            <span
+                className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    styles.dot,
+                    type === 'urgency' && value === 'KRITIS' && 'animate-pulse',
+                )}
+            />
             <span>{finalLabel}</span>
         </span>
     );

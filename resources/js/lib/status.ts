@@ -66,6 +66,54 @@ export const FUNCTION_TEST_RESULT_MAP: Record<string, StatusMeta> = {
     TIDAK_LULUS: { label: 'Tidak Lulus', variant: 'danger' },
 };
 
+export const MAINTENANCE_RESULT_MAP: Record<string, StatusMeta> = {
+    LULUS: { label: 'Lulus', variant: 'success' },
+    LULUS_DENGAN_CATATAN: { label: 'Lulus dgn Catatan', variant: 'warning' },
+    TIDAK_LULUS: { label: 'Tidak Lulus', variant: 'danger' },
+};
+
+export const MUTATION_STATUS_MAP: Record<string, StatusMeta> = {
+    DIAJUKAN: { label: 'Diajukan', variant: 'neutral' },
+    DISETUJUI: { label: 'Disetujui', variant: 'info' },
+    DITOLAK: { label: 'Ditolak', variant: 'danger' },
+    DITERIMA: { label: 'Diterima', variant: 'success' },
+    DIBATALKAN: { label: 'Dibatalkan', variant: 'neutral' },
+};
+
+export const LOAN_STATUS_MAP: Record<string, StatusMeta> = {
+    DIAJUKAN: { label: 'Diajukan', variant: 'neutral' },
+    DISETUJUI: { label: 'Disetujui', variant: 'info' },
+    DITOLAK: { label: 'Ditolak', variant: 'danger' },
+    DIPINJAM: { label: 'Dipinjam', variant: 'info' },
+    DIKEMBALIKAN: { label: 'Dikembalikan', variant: 'success' },
+    DIBATALKAN: { label: 'Dibatalkan', variant: 'neutral' },
+};
+
+export const DISPOSAL_STATUS_MAP: Record<string, StatusMeta> = {
+    DRAF: { label: 'Draf', variant: 'neutral' },
+    MENUNGGU_REKOMENDASI_TEKNIS: {
+        label: 'Menunggu Rekomendasi',
+        variant: 'info',
+    },
+    DIAJUKAN: { label: 'Diajukan', variant: 'info' },
+    DISETUJUI: { label: 'Disetujui', variant: 'success' },
+    DITOLAK: { label: 'Ditolak', variant: 'danger' },
+};
+
+export const OPNAME_STATUS_MAP: Record<string, StatusMeta> = {
+    DRAF: { label: 'Draf', variant: 'neutral' },
+    BERJALAN: { label: 'Berjalan', variant: 'info' },
+    REKONSILIASI: { label: 'Rekonsiliasi', variant: 'warning' },
+    DITUTUP: { label: 'Ditutup', variant: 'success' },
+};
+
+export const OPNAME_RESULT_MAP: Record<string, StatusMeta> = {
+    BELUM_DICEK: { label: 'Belum Dicek', variant: 'neutral' },
+    SESUAI: { label: 'Sesuai', variant: 'success' },
+    LOKASI_LAIN: { label: 'Lokasi Lain', variant: 'warning' },
+    TIDAK_DITEMUKAN: { label: 'Tidak Ditemukan', variant: 'danger' },
+};
+
 export function getStatusMeta(
     type:
         | 'asset'
@@ -74,7 +122,13 @@ export function getStatusMeta(
         | 'ticket'
         | 'compliance'
         | 'receipt'
-        | 'function_test',
+        | 'function_test'
+        | 'maintenance_result'
+        | 'mutation'
+        | 'loan'
+        | 'disposal'
+        | 'opname_status'
+        | 'opname_result',
     value: string | null | undefined,
 ): StatusMeta {
     if (!value) {
@@ -103,6 +157,24 @@ export function getStatusMeta(
             break;
         case 'function_test':
             map = FUNCTION_TEST_RESULT_MAP;
+            break;
+        case 'maintenance_result':
+            map = MAINTENANCE_RESULT_MAP;
+            break;
+        case 'mutation':
+            map = MUTATION_STATUS_MAP;
+            break;
+        case 'loan':
+            map = LOAN_STATUS_MAP;
+            break;
+        case 'disposal':
+            map = DISPOSAL_STATUS_MAP;
+            break;
+        case 'opname_status':
+            map = OPNAME_STATUS_MAP;
+            break;
+        case 'opname_result':
+            map = OPNAME_RESULT_MAP;
             break;
         default:
             map = {};

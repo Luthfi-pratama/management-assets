@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\AssetCondition;
 use App\Enums\AssetStatus;
+use App\Enums\LoanStatus;
+use App\Enums\MaintenanceType;
 use App\Models\Concerns\HasAuditLog;
 use App\Support\Settings;
 use Database\Factories\AssetFactory;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
@@ -71,6 +74,7 @@ class Asset extends Model
             'acquisition_date' => 'date:Y-m-d',
             'warranty_starts_on' => 'date:Y-m-d',
             'warranty_ends_on' => 'date:Y-m-d',
+            'last_warranty_warned_on' => 'date:Y-m-d',
             'acquisition_value' => 'decimal:2',
             'residual_value' => 'decimal:2',
             'useful_life_months' => 'integer',
@@ -112,7 +116,14 @@ class Asset extends Model
 
         $unitIds = $user->units()->pluck('units.id')->all();
 
-        $query->whereIn('unit_id', $unitIds === [] ? [-1] : $unitIds);
+        $query->where(function (Builder $q) use ($unitIds): void {
+            $ids = $unitIds === [] ? [-1] : $unitIds;
+            $q->whereIn('unit_id', $ids)
+                ->orWhereHas('loans', function (Builder $lq) use ($ids): void {
+                    $lq->where('status', LoanStatus::DIPINJAM->value)
+                        ->whereIn('borrower_unit_id', $ids);
+                });
+        });
     }
 
     public function isCancelled(): bool
@@ -139,11 +150,41 @@ class Asset extends Model
      */
     public function complianceFlags(): array
     {
-        $flags = [];
+        if ($this->isCancelled() || $this->status === AssetStatus::DIHAPUSKAN) {
+            return [];
+        }
 
-        if ($this->warranty_ends_on !== null && ! $this->isCancelled() && $this->status !== AssetStatus::DIHAPUSKAN) {
-            $warningDays = (int) Settings::get('warranty.warning_days');
-            $today = now('Asia/Jakarta')->startOfDay();
+        $flags = [];
+        $today = now('Asia/Jakarta')->startOfDay();
+        $dueThreshold = $today->copy()->addDays(30);
+
+        $schedules = $this->relationLoaded('maintenanceSchedules')
+            ? $this->maintenanceSchedules
+            : $this->maintenanceSchedules()->where('is_active', true)->get();
+
+        foreach ($schedules as $schedule) {
+            if (! $schedule->is_active || $schedule->next_due_on === null) {
+                continue;
+            }
+
+            $due = $schedule->next_due_on->copy()->startOfDay();
+
+            if ($schedule->type === MaintenanceType::KALIBRASI) {
+                if ($due->lt($today)) {
+                    $flags[] = 'KALIBRASI_KEDALUWARSA';
+                } elseif ($due->lte($dueThreshold)) {
+                    $flags[] = 'PERLU_KALIBRASI';
+                }
+            } elseif ($schedule->type === MaintenanceType::PM) {
+                if ($due->lte($dueThreshold)) {
+                    $flags[] = 'PERLU_SERVIS';
+                }
+            }
+        }
+
+        $warningDays = (int) Settings::get('warranty.warning_days', 60);
+
+        if ($this->warranty_ends_on !== null) {
             $endsOn = $this->warranty_ends_on->copy()->startOfDay();
 
             if ($endsOn->greaterThanOrEqualTo($today) && $today->diffInDays($endsOn) <= $warningDays) {
@@ -151,7 +192,22 @@ class Asset extends Model
             }
         }
 
-        return $flags;
+        $contracts = $this->relationLoaded('serviceContracts')
+            ? $this->serviceContracts
+            : $this->serviceContracts()->where('is_active', true)->get();
+
+        foreach ($contracts as $contract) {
+            if (! $contract->is_active || $contract->ends_on === null) {
+                continue;
+            }
+            $contractEnd = $contract->ends_on->copy()->startOfDay();
+            if ($contractEnd->greaterThanOrEqualTo($today) && $today->diffInDays($contractEnd) <= $warningDays) {
+                $flags[] = 'GARANSI_HAMPIR_HABIS';
+                break;
+            }
+        }
+
+        return array_values(array_unique($flags));
     }
 
     public function subcategory(): BelongsTo
@@ -232,5 +288,30 @@ class Asset extends Model
     public function maintenanceSchedules(): HasMany
     {
         return $this->hasMany(MaintenanceSchedule::class, 'asset_id')->orderBy('type');
+    }
+
+    public function maintenanceRecords(): HasMany
+    {
+        return $this->hasMany(MaintenanceRecord::class, 'asset_id')->orderByDesc('performed_on');
+    }
+
+    public function tickets(): HasMany
+    {
+        return $this->hasMany(Ticket::class, 'asset_id')->orderByDesc('id');
+    }
+
+    public function loans(): HasMany
+    {
+        return $this->hasMany(Loan::class, 'asset_id')->orderByDesc('id');
+    }
+
+    public function mutations(): HasMany
+    {
+        return $this->hasMany(Mutation::class, 'asset_id')->orderByDesc('id');
+    }
+
+    public function serviceContracts(): BelongsToMany
+    {
+        return $this->belongsToMany(ServiceContract::class, 'asset_service_contract')->withTimestamps();
     }
 }

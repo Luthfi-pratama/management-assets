@@ -2,6 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ApprovalDecision;
+use App\Enums\TicketStatus;
+use App\Exceptions\SelfApprovalNotAllowed;
+use App\Models\Approval;
+use App\Models\Ticket;
+use App\Models\User;
+use App\Services\ApprovalService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -50,12 +57,65 @@ class HandleInertiaRequests extends Middleware
                     'unread_notifications_count' => $user->unreadNotifications()->count(),
                 ] : null,
             ],
+            'badges' => fn () => $this->resolveBadges($user),
             'flash' => [
                 'status' => fn () => $request->session()->get('status'),
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
                 'temporary_password' => fn () => $request->session()->get('temporary_password'),
             ],
+        ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function resolveBadges(?User $user): array
+    {
+        if (! $user) {
+            return [
+                'unread_tickets' => 0,
+                'pending_approvals' => 0,
+            ];
+        }
+
+        $ticketCount = 0;
+
+        if ($user->hasRole('TEKNISI_PEMELIHARAAN') && $user->technician_field !== null) {
+            $ticketCount = Ticket::query()
+                ->where('status', TicketStatus::BARU->value)
+                ->where('technician_field', $user->technician_field->value)
+                ->count();
+        } elseif ($user->hasAnyRole(['PENANGGUNG_JAWAB_UNIT', 'STAF_UNIT'])) {
+            $unitIds = $user->units()->pluck('units.id')->all();
+            if ($unitIds !== []) {
+                $ticketCount = Ticket::query()
+                    ->whereNotIn('status', [TicketStatus::DITUTUP->value, TicketStatus::DIBATALKAN->value])
+                    ->whereHas('asset', fn ($q) => $q->whereIn('unit_id', $unitIds))
+                    ->count();
+            }
+        }
+
+        $pendingApprovals = 0;
+        if ($user->can('mutation.approve') || $user->can('disposal.approve')) {
+            $approvalService = app(ApprovalService::class);
+            $pendingApprovals = Approval::query()
+                ->with('approvable')
+                ->where('decision', ApprovalDecision::MENUNGGU->value)
+                ->get()
+                ->filter(function (Approval $step) use ($user, $approvalService): bool {
+                    try {
+                        return $approvalService->checkEligibility($step, $user)['allowed'];
+                    } catch (SelfApprovalNotAllowed) {
+                        return false;
+                    }
+                })
+                ->count();
+        }
+
+        return [
+            'unread_tickets' => $ticketCount,
+            'pending_approvals' => $pendingApprovals,
         ];
     }
 }
