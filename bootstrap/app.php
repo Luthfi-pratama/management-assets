@@ -26,6 +26,10 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsurePasswordChanged::class,
         ]);
 
+        if ($trustedProxies = env('TRUSTED_PROXIES')) {
+            $middleware->trustProxies(at: $trustedProxies === '*' ? '*' : explode(',', $trustedProxies));
+        }
+
         $middleware->alias([
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
