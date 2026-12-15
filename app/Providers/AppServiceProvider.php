@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Models\MaintenanceRecord;
 use App\Models\MaintenanceSchedule;
 use App\Policies\MaintenancePolicy;
+use App\Support\Database\CaseInsensitivePostgresConnection;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -22,7 +24,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        Connection::resolverFor('pgsql', fn ($connection, string $database, string $prefix, array $config) => new CaseInsensitivePostgresConnection($connection, $database, $prefix, $config));
     }
 
     /**
