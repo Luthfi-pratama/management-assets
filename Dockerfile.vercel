@@ -27,6 +27,7 @@ COPY Caddyfile /etc/frankenphp/Caddyfile
 ENV PORT=80 \
     APP_ENV=production \
     APP_DEBUG=false \
+    APP_TIMEZONE=Asia/Jakarta \
     LOG_CHANNEL=stderr \
     DB_CONNECTION=pgsql \
     SESSION_DRIVER=database \
