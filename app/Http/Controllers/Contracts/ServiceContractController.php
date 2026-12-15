@@ -73,6 +73,7 @@ class ServiceContractController extends Controller
             ]);
 
         $expiringAssets = Asset::query()
+            ->visibleTo($request->user())
             ->with('unit')
             ->whereNull('cancelled_at')
             ->where('status', '!=', AssetStatus::DIHAPUSKAN->value)
@@ -101,14 +102,14 @@ class ServiceContractController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('manage', ServiceContract::class);
 
         return Inertia::render('Contracts/Form', [
             'contract' => null,
             'vendors' => Vendor::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])->map(fn ($v) => ['value' => (string) $v->id, 'label' => $v->name])->values(),
-            'assets' => Asset::query()->with('unit')->whereNull('cancelled_at')->where('status', '!=', AssetStatus::DIHAPUSKAN->value)->orderBy('name')->get()->map(fn (Asset $a) => [
+            'assets' => Asset::query()->visibleTo($request->user())->with('unit')->whereNull('cancelled_at')->where('status', '!=', AssetStatus::DIHAPUSKAN->value)->orderBy('name')->get()->map(fn (Asset $a) => [
                 'id' => $a->id,
                 'inventory_code' => $a->inventory_code,
                 'name' => $a->name,
@@ -130,7 +131,7 @@ class ServiceContractController extends Controller
             'value' => ['required', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'asset_ids' => ['required', 'array', 'min:1'],
-            'asset_ids.*' => ['integer', 'exists:assets,id'],
+            'asset_ids.*' => ['integer', Rule::exists('assets', 'id')->whereIn('id', $this->visibleAssetIds($request))],
             'document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
         ], [], [
             'number' => 'Nomor kontrak',
@@ -216,7 +217,7 @@ class ServiceContractController extends Controller
         ]);
     }
 
-    public function edit(ServiceContract $contract): Response
+    public function edit(Request $request, ServiceContract $contract): Response
     {
         Gate::authorize('manage', ServiceContract::class);
 
@@ -236,7 +237,7 @@ class ServiceContractController extends Controller
                 'asset_ids' => $contract->assets->pluck('id')->all(),
             ],
             'vendors' => Vendor::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])->map(fn ($v) => ['value' => (string) $v->id, 'label' => $v->name])->values(),
-            'assets' => Asset::query()->with('unit')->whereNull('cancelled_at')->where('status', '!=', AssetStatus::DIHAPUSKAN->value)->orderBy('name')->get()->map(fn (Asset $a) => [
+            'assets' => Asset::query()->visibleTo($request->user())->with('unit')->whereNull('cancelled_at')->where('status', '!=', AssetStatus::DIHAPUSKAN->value)->orderBy('name')->get()->map(fn (Asset $a) => [
                 'id' => $a->id,
                 'inventory_code' => $a->inventory_code,
                 'name' => $a->name,
@@ -259,8 +260,13 @@ class ServiceContractController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'is_active' => ['required', 'boolean'],
             'asset_ids' => ['required', 'array', 'min:1'],
-            'asset_ids.*' => ['integer', 'exists:assets,id'],
+            'asset_ids.*' => ['integer', Rule::exists('assets', 'id')->whereIn('id', $this->visibleAssetIds($request))],
         ]);
+
+        $hiddenAttachedIds = $contract->assets()
+            ->whereNotIn('assets.id', $this->visibleAssetIds($request))
+            ->pluck('assets.id')
+            ->all();
 
         DB::transaction(function () use ($contract, $validated): void {
             $contract->update([
@@ -274,12 +280,20 @@ class ServiceContractController extends Controller
                 'is_active' => (bool) $validated['is_active'],
             ]);
 
-            $contract->assets()->sync($validated['asset_ids']);
+            $contract->assets()->sync(array_merge($validated['asset_ids'], $hiddenAttachedIds));
         });
 
         return redirect()
             ->route('contracts.show', $contract->id)
             ->with('success', 'Kontrak servis berhasil diperbarui.');
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function visibleAssetIds(Request $request): array
+    {
+        return Asset::query()->visibleTo($request->user())->pluck('id')->all();
     }
 
     public function downloadAttachment(ServiceContract $contract, Attachment $attachment): StreamedResponse

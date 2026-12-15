@@ -165,3 +165,34 @@ test('notification email preference is respected and users can only mark their o
 
     expect($dbNotif->fresh()->read_at)->not->toBeNull();
 });
+
+test('contract index only lists expiring-warranty assets visible to the user unit', function () {
+    $otherUnit = Unit::factory()->create(['code' => 'IGD', 'name' => 'IGD']);
+    $otherRoom = Room::factory()->create(['floor_id' => $this->icuRoom->floor_id, 'unit_id' => $otherUnit->id]);
+    $otherAsset = Asset::factory()->create([
+        'name' => 'Aset Unit Lain',
+        'subcategory_id' => $this->asset->subcategory_id,
+        'bmd_code_id' => $this->asset->bmd_code_id,
+        'brand_id' => $this->asset->brand_id,
+        'room_id' => $otherRoom->id,
+        'unit_id' => $otherUnit->id,
+        'funding_source_id' => $this->asset->funding_source_id,
+        'vendor_id' => $this->vendor->id,
+        'warranty_ends_on' => now('Asia/Jakarta')->addDays(30)->toDateString(),
+        'status' => AssetStatus::SIAP_PAKAI,
+        'condition' => AssetCondition::BAIK,
+    ]);
+
+    $this->actingAs($this->pjIcu)
+        ->get(route('contracts.index'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->has('expiringAssets', 1)
+            ->where('expiringAssets.0.id', $this->asset->id));
+
+    $this->actingAs($this->admin)
+        ->get(route('contracts.index'))
+        ->assertInertia(fn ($page) => $page->has('expiringAssets', 2));
+
+    expect($otherAsset->id)->not->toBe($this->asset->id);
+});
