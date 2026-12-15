@@ -1,0 +1,40 @@
+# Vercel container runtime image (FrankenPHP). Database: PostgreSQL (e.g. Neon) via DB_URL.
+FROM dunglas/frankenphp:1-php8.4-bookworm AS base
+RUN apt-get update && apt-get install -y --no-install-recommends git unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && install-php-extensions gd zip intl bcmath exif pcntl opcache pdo_pgsql pgsql
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+
+FROM base AS vendor
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
+COPY . .
+RUN composer dump-autoload --no-dev --classmap-authoritative
+
+FROM node:24-slim AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+COPY --from=vendor /app/vendor ./vendor
+RUN npm run build
+
+FROM base AS final
+COPY --from=vendor /app /app
+COPY --from=assets /app/public/build /app/public/build
+COPY Caddyfile /etc/frankenphp/Caddyfile
+ENV PORT=80 \
+    APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    DB_CONNECTION=pgsql \
+    SESSION_DRIVER=database \
+    CACHE_STORE=database \
+    QUEUE_CONNECTION=sync \
+    TRUSTED_PROXIES=*
+RUN mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp
+USER www-data
+CMD ["frankenphp", "run", "--config", "/etc/frankenphp/Caddyfile"]
