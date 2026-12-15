@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -144,6 +145,14 @@ class LoanController extends Controller
         Gate::authorize('request', [Loan::class, $asset]);
 
         $room = Room::query()->with('unit')->findOrFail((int) $validated['borrower_room_id']);
+
+        $user = $request->user();
+        if (! $user->can('asset.view_all') && ! $user->units()->where('units.id', $room->unit_id)->exists()) {
+            throw ValidationException::withMessages([
+                'borrower_room_id' => 'Ruangan peminjam harus berada di unit Anda.',
+            ]);
+        }
+
         $loan = $this->loanService->request($asset, $room, $request->user(), $validated);
 
         return redirect()

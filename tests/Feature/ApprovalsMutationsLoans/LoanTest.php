@@ -130,3 +130,20 @@ test('uat-06 loan lifecycle keeps unit_id unchanged, grants temporary borrower v
         ->get(route('assets.show', $this->icuAsset))
         ->assertForbidden();
 });
+
+test('loan request rejects a borrower room that belongs to a unit the requester is not in', function () {
+    $payload = [
+        'asset_id' => $this->icuAsset->id,
+        'borrower_room_id' => $this->igdRoom->id,
+        'starts_on' => now('Asia/Jakarta')->toDateString(),
+        'due_on' => now('Asia/Jakarta')->addDays(3)->toDateString(),
+        'reason' => 'Pinjam sementara untuk pasien observasi.',
+    ];
+
+    // PJ ICU tries to file a loan on behalf of IGD's room (including their own unit's asset).
+    $this->actingAs($this->pjIcu)
+        ->post(route('loans.store'), $payload)
+        ->assertSessionHasErrors('borrower_room_id');
+
+    expect(Loan::query()->count())->toBe(0);
+});
